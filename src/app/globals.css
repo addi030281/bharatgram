@@ -1,26 +1,58 @@
+
 @import "tailwindcss";
 
+/* BharatGram — Global Styles */
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+* {
+  box-sizing: border-box;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html,
+body {
+  min-height: 100%;
+  margin: 0;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  min-height: 100vh;
+  color: #172033;
+
+  /* Balanced Indian Tricolour Background */
+  background-color: #ffffff;
+  background-image:
+    radial-gradient(
+      ellipse at 50% 0%,
+      rgba(255, 255, 255, 0.12) 0%,
+      transparent 65%
+    ),
+    linear-gradient(
+      180deg,
+      #ef8427 0%,
+      #f5a45f 10%,
+      #fbdcc2 19%,
+      #fffaf5 27%,
+      #ffffff 38%,
+      #ffffff 65%,
+      #f7fbf7 76%,
+      #d9ecdf 85%,
+      #78bd8c 93%,
+      #138a45 100%
+    );
+
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  background-size: 100% 100%;
+
+  font-family: var(--font-geist-sans), Arial, sans-serif;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
 }
