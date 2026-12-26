@@ -240,9 +240,9 @@ export default function FeedPage() {
               ♡
             </button>
             <a
-              href="/"
+              href="/profile"
               className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-orange-400 via-white to-green-600 text-xs font-black text-slate-800 ring-2 ring-white"
-              aria-label="BharatGram home"
+              aria-label="Your profile"
             >
               BG
             </a>
@@ -269,7 +269,7 @@ export default function FeedPage() {
               ["✉", "Messages", "#"],
               ["♡", "Notifications", "#"],
               ["＋", "Create", "#"],
-              ["♙", "Profile", "#"],
+              ["♙", "Profile", "/profile"],
             ].map(([icon, label, href]) => (
               <a
                 key={label}
@@ -482,7 +482,7 @@ export default function FeedPage() {
 
               <div className="mx-4 border-t border-slate-100" />
 
-              {/* Actions: requested order */}
+              {/* Actions */}
               <div className="grid grid-cols-5 gap-0.5 px-1 py-2 sm:px-2">
                 <button
                   onClick={() => toggleLike(post.id)}
@@ -588,7 +588,7 @@ export default function FeedPage() {
                 <p className="font-bold">Your account</p>
                 <p className="text-xs text-slate-500">@youraccount</p>
               </div>
-              <a href="/login" className="text-xs font-bold text-green-700">
+              <a href="/profile" className="text-xs font-bold text-green-700">
                 Account
               </a>
             </div>
@@ -655,24 +655,35 @@ export default function FeedPage() {
           ["＋", "Create"],
           ["▣", "Reels"],
           ["♙", "Profile"],
-        ].map(([icon, label]) => (
-          <button
-            key={label}
-            onClick={() => {
-              if (label === "Create") {
-                setComposerOpen(true);
-              } else if (label !== "Home") {
-                showNotice(`${label} is coming soon.`);
-              }
-            }}
-            className={`flex min-w-0 flex-col items-center gap-1 px-3 py-1 text-xs font-semibold ${
-              label === "Home" ? "text-green-800" : "text-slate-600"
-            }`}
-          >
-            <span className="text-2xl leading-7">{icon}</span>
-            <span>{label}</span>
-          </button>
-        ))}
+        ].map(([icon, label]) =>
+          label === "Profile" ? (
+            <a
+              key={label}
+              href="/profile"
+              className="flex min-w-0 flex-col items-center gap-1 px-3 py-1 text-xs font-semibold text-slate-600"
+            >
+              <span className="text-2xl leading-7">{icon}</span>
+              <span>{label}</span>
+            </a>
+          ) : (
+            <button
+              key={label}
+              onClick={() => {
+                if (label === "Create") {
+                  setComposerOpen(true);
+                } else if (label !== "Home") {
+                  showNotice(`${label} is coming soon.`);
+                }
+              }}
+              className={`flex min-w-0 flex-col items-center gap-1 px-3 py-1 text-xs font-semibold ${
+                label === "Home" ? "text-green-800" : "text-slate-600"
+              }`}
+            >
+              <span className="text-2xl leading-7">{icon}</span>
+              <span>{label}</span>
+            </button>
+          )
+        )}
       </nav>
 
       {/* Story preview */}
