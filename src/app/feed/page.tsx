@@ -1,265 +1,1011 @@
 
 "use client";
 
-import { useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+  type ChangeEvent,
+} from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { supabase } from "@/lib/supabase";
 
 type Post = {
-  id: number;
-  name: string;
+  id: string;
+  user_id: string;
+  post_type: string;
+  content: string | null;
+  created_at: string;
+  authorName: string;
   username: string;
-  location: string;
-  avatar: string;
-  image?: string;
-  text: string;
+  avatarUrl: string;
   likes: number;
   dislikes: number;
-  comments: number;
-  time: string;
+  reshares: number;
+  comments: Comment[];
+  liked: boolean;
+  disliked: boolean;
+  saved: boolean;
+  reposted: boolean;
 };
 
-const startingPosts: Post[] = [
-  {
-    id: 1,
-    name: "Aarav Sharma",
-    username: "aaravtravels",
-    location: "Manali, Himachal Pradesh",
-    avatar: "AS",
-    image:
-      "https://images.unsplash.com/photo-1470770841072-f978cf4d019e?w=1200",
-    text: "Exploring the beautiful mountains of India! Every journey has a story. 🇮🇳🏔️",
-    likes: 248,
-    dislikes: 12,
-    comments: 32,
-    time: "2 hours ago",
-  },
-  {
-    id: 2,
-    name: "Priya Das",
-    username: "priyadas",
-    location: "Odisha, India",
-    avatar: "PD",
-    text: "A new day, a new opportunity to create something beautiful. Keep believing in yourself! ❤️",
-    likes: 126,
-    dislikes: 5,
-    comments: 18,
-    time: "4 hours ago",
-  },
+type Comment = {
+  id: string;
+  post_id: string;
+  user_id: string;
+  content: string;
+  created_at: string;
+  authorName: string;
+  username: string;
+};
+
+type Author = {
+  id: string;
+  full_name: string | null;
+  username: string | null;
+  avatar_url: string | null;
+};
+
+type StoryMedia = {
+  id: string;
+  story_id: string;
+  media_type: "photo" | "video";
+  storage_path: string;
+  position: number;
+  url: string;
+};
+
+type Story = {
+  id: string;
+  user_id: string;
+  created_at: string;
+  published_at: string;
+  expires_at: string;
+  story_type: "media" | "text";
+  text_content: string | null;
+  background_style: string | null;
+  overlays_json: unknown;
+  authorName: string;
+  username: string;
+  avatarUrl: string;
+  media: StoryMedia[];
+};
+
+type StoryGroup = {
+  user_id: string;
+  authorName: string;
+  username: string;
+  avatarUrl: string;
+  stories: Story[];
+  hasUnseen: boolean;
+};
+
+type SelectedStoryFile = {
+  file: File;
+  previewUrl: string;
+  mediaType: "photo" | "video";
+};
+
+const STORY_BACKGROUNDS = [
+  { id: "tricolour", label: "Tricolour", style: "bg-gradient-to-br from-orange-500 via-rose-500 to-green-700" },
+  { id: "sunset", label: "Sunset", style: "bg-gradient-to-br from-orange-500 via-pink-600 to-purple-800" },
+  { id: "ocean", label: "Ocean", style: "bg-gradient-to-br from-cyan-500 via-blue-600 to-indigo-900" },
+  { id: "night", label: "Night", style: "bg-gradient-to-br from-slate-700 via-slate-900 to-black" },
+  { id: "forest", label: "Forest", style: "bg-gradient-to-br from-lime-500 via-green-700 to-emerald-950" },
 ];
 
-const stories = [
-  { name: "Your story", initials: "BG", color: "from-orange-400 to-green-600" },
-  { name: "Aarav", initials: "AS", color: "from-orange-400 to-pink-500" },
-  { name: "Priya", initials: "PD", color: "from-purple-400 to-pink-500" },
-  { name: "Rahul", initials: "RK", color: "from-blue-400 to-cyan-500" },
-  { name: "Sneha", initials: "SM", color: "from-pink-400 to-orange-400" },
-  { name: "Ankit", initials: "AV", color: "from-green-400 to-teal-600" },
-  { name: "Meera", initials: "MP", color: "from-yellow-400 to-red-500" },
-];
+function timeAgo(date: string) {
+  const seconds = Math.max(0, Math.floor((Date.now() - new Date(date).getTime()) / 1000));
 
-const suggestions = [
-  { initials: "RK", name: "Rahul Kumar", username: "rahulcreates" },
-  { initials: "SM", name: "Sneha Mishra", username: "sneham" },
-  { initials: "AV", name: "Ankit Verma", username: "ankitv" },
-];
+  if (seconds < 60) return "Just now";
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
+  if (seconds < 604800) return `${Math.floor(seconds / 86400)}d ago`;
+
+  return new Date(date).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function initials(name: string) {
+  return name.split(" ").filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+}
+
+function storyTimeRemaining(expiresAt: string) {
+  const remaining = new Date(expiresAt).getTime() - Date.now();
+
+  if (remaining <= 0) return "Expired";
+
+  const hours = Math.floor(remaining / 3600000);
+  const minutes = Math.floor((remaining % 3600000) / 60000);
+
+  return hours > 0 ? `${hours}h ${minutes}m left` : `${minutes}m left`;
+}
+
+function backgroundClass(background: string | null) {
+  return STORY_BACKGROUNDS.find((item) => item.id === background)?.style ||
+    STORY_BACKGROUNDS[0].style;
+}
 
 export default function FeedPage() {
-  const [posts, setPosts] = useState(startingPosts);
-  const [liked, setLiked] = useState<number[]>([]);
-  const [disliked, setDisliked] = useState<number[]>([]);
-  const [saved, setSaved] = useState<number[]>([]);
-  const [reshared, setReshared] = useState<number[]>([]);
-  const [following, setFollowing] = useState<string[]>([]);
-  const [commentOpen, setCommentOpen] = useState<number[]>([]);
-  const [commentText, setCommentText] = useState("");
+  const router = useRouter();
+
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [stories, setStories] = useState<StoryGroup[]>([]);
+  const [viewedStoryIds, setViewedStoryIds] = useState<string[]>([]);
+
+  const [userId, setUserId] = useState("");
+  const [userName, setUserName] = useState("BharatGram Member");
+  const [userUsername, setUserUsername] = useState("member");
+  const [userAvatar, setUserAvatar] = useState("");
+
   const [newPostText, setNewPostText] = useState("");
   const [composerOpen, setComposerOpen] = useState(false);
+  const [commentText, setCommentText] = useState<Record<string, string>>({});
+  const [commentOpen, setCommentOpen] = useState<string[]>([]);
+
   const [notice, setNotice] = useState("");
-  const [activeStory, setActiveStory] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [publishing, setPublishing] = useState(false);
+  const [busyPost, setBusyPost] = useState("");
 
-  function showNotice(message: string) {
+  const [storyComposerOpen, setStoryComposerOpen] = useState(false);
+  const [storyFiles, setStoryFiles] = useState<SelectedStoryFile[]>([]);
+  const [storyPublishing, setStoryPublishing] = useState(false);
+  const [storyLoading, setStoryLoading] = useState(false);
+  const [storyMode, setStoryMode] = useState<"media" | "text">("media");
+  const [storyText, setStoryText] = useState("");
+  const [storyBackground, setStoryBackground] = useState("tricolour");
+
+  // Story navigation uses separate indexes for creator, Story and media.
+  const [activeStoryGroup, setActiveStoryGroup] = useState<number | null>(null);
+  const [activeStoryIndex, setActiveStoryIndex] = useState(0);
+  const [activeMediaIndex, setActiveMediaIndex] = useState(0);
+
+  const showNotice = useCallback((message: string) => {
     setNotice(message);
-    window.setTimeout(() => setNotice(""), 2500);
-  }
+    window.setTimeout(() => setNotice(""), 3500);
+  }, []);
 
-  function toggleLike(id: number) {
-    const wasLiked = liked.includes(id);
-    const wasDisliked = disliked.includes(id);
+  const refreshFeed = useCallback(async (currentUserId: string) => {
+    const { data: postRows, error: postError } = await supabase
+      .from("posts")
+      .select("id, user_id, post_type, content, created_at")
+      .order("created_at", { ascending: false });
 
-    setLiked((current) =>
-      wasLiked ? current.filter((item) => item !== id) : [...current, id]
-    );
+    if (postError) throw postError;
 
-    if (wasDisliked) {
-      setDisliked((current) => current.filter((item) => item !== id));
+    const rows = postRows || [];
+
+    if (rows.length === 0) {
+      setPosts([]);
+      return;
     }
 
-    setPosts((current) =>
-      current.map((post) =>
-        post.id === id
-          ? {
-              ...post,
-              likes: post.likes + (wasLiked ? -1 : 1),
-              dislikes: post.dislikes - (wasDisliked ? 1 : 0),
-            }
-          : post
-      )
-    );
-  }
+    const postIds = rows.map((post) => post.id);
+    const authorIds = [...new Set(rows.map((post) => post.user_id))];
 
-  function toggleDislike(id: number) {
-    const wasDisliked = disliked.includes(id);
-    const wasLiked = liked.includes(id);
+    const [
+      authorResult,
+      likeResult,
+      dislikeResult,
+      commentResult,
+      savedResult,
+      repostResult,
+    ] = await Promise.all([
+      supabase.rpc("get_post_authors", { user_ids: authorIds }),
+      supabase.from("post_likes").select("post_id, user_id").in("post_id", postIds),
+      supabase.from("post_dislikes").select("post_id, user_id").in("post_id", postIds),
+      supabase.from("comments")
+        .select("id, post_id, user_id, content, created_at")
+        .in("post_id", postIds)
+        .order("created_at", { ascending: true }),
+      supabase.from("saved_posts").select("post_id")
+        .eq("user_id", currentUserId).in("post_id", postIds),
+      supabase.from("reposts").select("post_id, user_id").in("post_id", postIds),
+    ]);
 
-    setDisliked((current) =>
-      wasDisliked
-        ? current.filter((item) => item !== id)
-        : [...current, id]
-    );
+    if (authorResult.error) throw authorResult.error;
+    if (likeResult.error) throw likeResult.error;
+    if (dislikeResult.error) throw dislikeResult.error;
+    if (commentResult.error) throw commentResult.error;
+    if (savedResult.error) throw savedResult.error;
+    if (repostResult.error) throw repostResult.error;
 
-    if (wasLiked) {
-      setLiked((current) => current.filter((item) => item !== id));
+    const authors = (authorResult.data || []) as Author[];
+    const authorMap = new Map(authors.map((author) => [author.id, author]));
+
+    const likes = likeResult.data || [];
+    const dislikes = dislikeResult.data || [];
+    const commentRows = commentResult.data || [];
+    const savedRows = savedResult.data || [];
+    const repostRows = repostResult.data || [];
+
+    const commentAuthorIds = [...new Set(commentRows.map((comment) => comment.user_id))];
+    let commentAuthors: Author[] = [];
+
+    if (commentAuthorIds.length > 0) {
+      const { data, error } = await supabase.rpc("get_post_authors", {
+        user_ids: commentAuthorIds,
+      });
+
+      if (error) throw error;
+      commentAuthors = (data || []) as Author[];
     }
 
-    setPosts((current) =>
-      current.map((post) =>
-        post.id === id
-          ? {
-              ...post,
-              dislikes: post.dislikes + (wasDisliked ? -1 : 1),
-              likes: post.likes - (wasLiked ? 1 : 0),
-            }
-          : post
-      )
-    );
-  }
+    const commentAuthorMap = new Map(commentAuthors.map((author) => [author.id, author]));
 
-  function toggleSave(id: number) {
-    setSaved((current) =>
-      current.includes(id)
-        ? current.filter((item) => item !== id)
-        : [...current, id]
-    );
-    showNotice(saved.includes(id) ? "Post removed from saved." : "Post saved!");
-  }
+    const mappedComments: Comment[] = commentRows.map((comment) => {
+      const author = commentAuthorMap.get(comment.user_id);
 
-  function toggleReshare(id: number) {
-    const exists = reshared.includes(id);
+      return {
+        ...comment,
+        authorName: author?.full_name || "BharatGram Member",
+        username: author?.username || "member",
+      };
+    });
 
-    setReshared((current) =>
-      exists ? current.filter((item) => item !== id) : [...current, id]
-    );
+    const mappedPosts: Post[] = rows.map((post) => {
+      const author = authorMap.get(post.user_id);
+      const postLikes = likes.filter((like) => like.post_id === post.id);
+      const postDislikes = dislikes.filter((item) => item.post_id === post.id);
+      const postReshares = repostRows.filter((item) => item.post_id === post.id);
 
-    showNotice(exists ? "Reshare removed." : "Post reshared! (Demo)");
-  }
+      return {
+        ...post,
+        authorName: author?.full_name || "BharatGram Member",
+        username: author?.username || "member",
+        avatarUrl: author?.avatar_url || "",
+        likes: postLikes.length,
+        dislikes: postDislikes.length,
+        reshares: postReshares.length,
+        comments: mappedComments.filter((comment) => comment.post_id === post.id),
+        liked: postLikes.some((item) => item.user_id === currentUserId),
+        disliked: postDislikes.some((item) => item.user_id === currentUserId),
+        saved: savedRows.some((item) => item.post_id === post.id),
+        reposted: postReshares.some((item) => item.user_id === currentUserId),
+      };
+    });
 
-  async function sharePost(id: number) {
-    const url = `${window.location.origin}/feed#post-${id}`;
+    setPosts(mappedPosts);
+  }, []);
+
+  const refreshStories = useCallback(async () => {
+    setStoryLoading(true);
 
     try {
-      await navigator.clipboard.writeText(url);
-      showNotice("Post link copied!");
-    } catch {
-      showNotice(url);
+      const now = new Date().toISOString();
+
+      const { data: storyRows, error: storyError } = await supabase
+        .from("stories")
+        .select("id, user_id, created_at, published_at, expires_at, story_type, text_content, background_style, overlays_json")
+        .eq("is_published", true)
+        .gt("expires_at", now)
+        .order("published_at", { ascending: true });
+
+      if (storyError) throw storyError;
+
+      const rows = storyRows || [];
+
+      if (rows.length === 0) {
+        setStories([]);
+        setViewedStoryIds([]);
+        return;
+      }
+
+      const storyIds = rows.map((story) => story.id);
+      const authorIds = [...new Set(rows.map((story) => story.user_id))];
+
+      const [mediaResult, authorResult, viewsResult] = await Promise.all([
+        supabase.from("story_media")
+          .select("id, story_id, media_type, storage_path, position")
+          .in("story_id", storyIds)
+          .order("position", { ascending: true }),
+        supabase.rpc("get_post_authors", { user_ids: authorIds }),
+        supabase.from("story_views").select("story_id").eq("viewer_id", userId),
+      ]);
+
+      if (mediaResult.error) throw mediaResult.error;
+      if (authorResult.error) throw authorResult.error;
+
+      // A view-query error should not prevent the Stories feed from loading.
+      const viewedIds = viewsResult.error
+        ? []
+        : (viewsResult.data || []).map((item) => item.story_id);
+
+      setViewedStoryIds(viewedIds);
+
+      const authors = (authorResult.data || []) as Author[];
+      const authorMap = new Map(authors.map((author) => [author.id, author]));
+      const mediaRows = mediaResult.data || [];
+
+      const signedMedia = await Promise.all(
+        mediaRows.map(async (media) => {
+          const { data, error } = await supabase.storage
+            .from("stories")
+            .createSignedUrl(media.storage_path, 60 * 60);
+
+          if (error) {
+            console.error("Story signed URL error:", error);
+            return null;
+          }
+
+          return { ...media, url: data.signedUrl } as StoryMedia;
+        })
+      );
+
+      const validMedia = signedMedia.filter(
+        (media): media is StoryMedia => media !== null
+      );
+
+      const mappedStories: Story[] = rows.map((story) => {
+        const author = authorMap.get(story.user_id);
+
+        return {
+          ...story,
+          story_type: story.story_type || "media",
+          text_content: story.text_content || null,
+          background_style: story.background_style || "tricolour",
+          overlays_json: story.overlays_json || [],
+          authorName: author?.full_name || "BharatGram Member",
+          username: author?.username || "member",
+          avatarUrl: author?.avatar_url || "",
+          media: validMedia.filter((media) => media.story_id === story.id),
+        };
+      }).filter((story) =>
+        story.story_type === "text"
+          ? Boolean(story.text_content?.trim())
+          : story.media.length > 0
+      );
+
+      const grouped = new Map<string, StoryGroup>();
+
+      mappedStories.forEach((story) => {
+        const existing = grouped.get(story.user_id);
+
+        if (existing) {
+          // The query is oldest-first, so each creator's Stories remain chronological.
+          existing.stories.push(story);
+          existing.hasUnseen = existing.hasUnseen || !viewedIds.includes(story.id);
+        } else {
+          grouped.set(story.user_id, {
+            user_id: story.user_id,
+            authorName: story.authorName,
+            username: story.username,
+            avatarUrl: story.avatarUrl,
+            stories: [story],
+            hasUnseen: !viewedIds.includes(story.id),
+          });
+        }
+      });
+
+      // Put creators with the newest active Story first in the horizontal row.
+      const groups = Array.from(grouped.values()).sort((a, b) => {
+        const aLatest = new Date(a.stories[a.stories.length - 1].published_at).getTime();
+        const bLatest = new Date(b.stories[b.stories.length - 1].published_at).getTime();
+        return bLatest - aLatest;
+      });
+
+      setStories(groups);
+    } finally {
+      setStoryLoading(false);
     }
-  }
+  }, [userId]);
 
-  function toggleComments(id: number) {
-    setCommentOpen((current) =>
-      current.includes(id)
-        ? current.filter((item) => item !== id)
-        : [...current, id]
-    );
-  }
+  useEffect(() => {
+    let active = true;
 
-  function publishTextPost() {
-    if (!newPostText.trim()) {
+    async function loadFeed() {
+      try {
+        const { data, error } = await supabase.auth.getUser();
+
+        if (error || !data.user) {
+          router.replace("/login");
+          return;
+        }
+
+        const currentUser = data.user;
+
+        const { data: profile, error: profileError } = await supabase
+          .from("profiles")
+          .select("full_name, username, avatar_url")
+          .eq("id", currentUser.id)
+          .maybeSingle();
+
+        if (profileError) throw profileError;
+        if (!active) return;
+
+        const name = profile?.full_name ||
+          currentUser.user_metadata?.full_name ||
+          "BharatGram Member";
+
+        setUserId(currentUser.id);
+        setUserName(name);
+        setUserUsername(profile?.username || currentUser.user_metadata?.username || "member");
+        setUserAvatar(profile?.avatar_url || "");
+
+        await refreshFeed(currentUser.id);
+      } catch (error) {
+        console.error("BharatGram Feed loading error:", error);
+        if (active) {
+          showNotice(error instanceof Error ? error.message : "Unable to load the Feed. Please refresh.");
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    loadFeed();
+
+    return () => {
+      active = false;
+    };
+  }, [refreshFeed, router, showNotice]);
+
+  useEffect(() => {
+    if (!userId) return;
+
+    refreshStories().catch((error) => {
+      console.error("Stories loading error:", error);
+      showNotice(error instanceof Error ? error.message : "Unable to load Stories.");
+    });
+  }, [userId, refreshStories, showNotice]);
+
+  useEffect(() => {
+    return () => {
+      storyFiles.forEach((item) => URL.revokeObjectURL(item.previewUrl));
+    };
+  }, [storyFiles]);
+
+  async function publishTextPost(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
+
+    const content = newPostText.trim();
+
+    if (!content) {
       showNotice("Please write something first.");
       return;
     }
 
-    const post: Post = {
-      id: Date.now(),
-      name: "BharatGram Member",
-      username: "youraccount",
-      location: "India",
-      avatar: "BG",
-      text: newPostText.trim(),
-      likes: 0,
-      dislikes: 0,
-      comments: 0,
-      time: "Just now",
-    };
+    if (!userId || publishing) return;
 
-    setPosts((current) => [post, ...current]);
-    setNewPostText("");
-    setComposerOpen(false);
-    showNotice("Your demo post has been published!");
+    setPublishing(true);
+
+    try {
+      const { error } = await supabase.from("posts").insert({
+        user_id: userId,
+        post_type: "text",
+        content,
+      });
+
+      if (error) throw error;
+
+      setNewPostText("");
+      setComposerOpen(false);
+      await refreshFeed(userId);
+      showNotice("Your post has been published!");
+    } catch (error) {
+      console.error("Post publishing error:", error);
+      showNotice(error instanceof Error ? error.message : "Unable to publish your post.");
+    } finally {
+      setPublishing(false);
+    }
   }
 
-  function toggleFollow(username: string) {
-    const exists = following.includes(username);
+  function openStoryComposer() {
+    setStoryMode("media");
+    setStoryComposerOpen(true);
+  }
 
-    setFollowing((current) =>
-      exists
-        ? current.filter((item) => item !== username)
-        : [...current, username]
+  function closeStoryComposer() {
+    if (storyPublishing) return;
+
+    storyFiles.forEach((item) => URL.revokeObjectURL(item.previewUrl));
+    setStoryFiles([]);
+    setStoryText("");
+    setStoryComposerOpen(false);
+  }
+
+  function handleStoryFiles(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files || []);
+    if (files.length === 0) return;
+
+    const allowedTypes = [
+      "image/jpeg", "image/png", "image/webp",
+      "video/mp4", "video/quicktime", "video/webm",
+    ];
+
+    const maximumSize = 50 * 1024 * 1024;
+    const validFiles: SelectedStoryFile[] = [];
+
+    for (const file of files) {
+      if (!allowedTypes.includes(file.type)) {
+        showNotice(`${file.name}: This file type is not supported.`);
+        continue;
+      }
+
+      if (file.size > maximumSize) {
+        showNotice(`${file.name}: The maximum file size is 50 MB.`);
+        continue;
+      }
+
+      validFiles.push({
+        file,
+        previewUrl: URL.createObjectURL(file),
+        mediaType: file.type.startsWith("video/") ? "video" : "photo",
+      });
+    }
+
+    setStoryFiles((current) => [...current, ...validFiles]);
+    event.target.value = "";
+  }
+
+  function removeStoryFile(index: number) {
+    setStoryFiles((current) => {
+      const item = current[index];
+      if (item) URL.revokeObjectURL(item.previewUrl);
+      return current.filter((_, currentIndex) => currentIndex !== index);
+    });
+  }
+
+  async function publishStory() {
+    if (!userId || storyPublishing) return;
+
+    if (storyMode === "media" && storyFiles.length === 0) {
+      showNotice("Please choose at least one photo or video.");
+      return;
+    }
+
+    if (storyMode === "text" && !storyText.trim()) {
+      showNotice("Please write something for your text Story.");
+      return;
+    }
+
+    setStoryPublishing(true);
+
+    let storyId = "";
+    const uploadedPaths: string[] = [];
+
+    try {
+      const storyInsert: Record<string, unknown> = {
+        user_id: userId,
+        is_published: false,
+        story_type: storyMode,
+      };
+
+      if (storyMode === "text") {
+        storyInsert.text_content = storyText.trim();
+        storyInsert.background_style = storyBackground;
+      }
+
+      const { data: story, error: storyError } = await supabase
+        .from("stories")
+        .insert(storyInsert)
+        .select("id")
+        .single();
+
+      if (storyError) throw storyError;
+      storyId = story.id;
+
+      if (storyMode === "media") {
+        const mediaRecords: {
+          story_id: string;
+          media_type: "photo" | "video";
+          storage_path: string;
+          position: number;
+        }[] = [];
+
+        for (let index = 0; index < storyFiles.length; index++) {
+          const selected = storyFiles[index];
+          const safeName = selected.file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+          const uniqueName = `${Date.now()}-${index}-${safeName}`;
+          const storagePath = `${userId}/${storyId}/${uniqueName}`;
+
+          const { error: uploadError } = await supabase.storage
+            .from("stories")
+            .upload(storagePath, selected.file, {
+              contentType: selected.file.type,
+              upsert: false,
+            });
+
+          if (uploadError) throw uploadError;
+
+          uploadedPaths.push(storagePath);
+
+          mediaRecords.push({
+            story_id: storyId,
+            media_type: selected.mediaType,
+            storage_path: storagePath,
+            position: index,
+          });
+        }
+
+        const { error: mediaError } = await supabase
+          .from("story_media")
+          .insert(mediaRecords);
+
+        if (mediaError) throw mediaError;
+      }
+
+      const { error: publishError } = await supabase
+        .from("stories")
+        .update({ is_published: true })
+        .eq("id", storyId)
+        .eq("user_id", userId);
+
+      if (publishError) throw publishError;
+
+      await refreshStories();
+
+      storyFiles.forEach((item) => URL.revokeObjectURL(item.previewUrl));
+      setStoryFiles([]);
+      setStoryText("");
+      setStoryComposerOpen(false);
+
+      showNotice("Your Story has been published!");
+    } catch (error) {
+      console.error("Story publishing error:", error);
+
+      if (uploadedPaths.length > 0) {
+        const { error: cleanupError } = await supabase.storage
+          .from("stories")
+          .remove(uploadedPaths);
+
+        if (cleanupError) console.error("Story file cleanup error:", cleanupError);
+      }
+
+      if (storyId) {
+        const { error: deleteError } = await supabase
+          .from("stories")
+          .delete()
+          .eq("id", storyId)
+          .eq("user_id", userId);
+
+        if (deleteError) console.error("Story draft cleanup error:", deleteError);
+      }
+
+      showNotice(error instanceof Error ? error.message : "Unable to publish your Story. Please try again.");
+    } finally {
+      setStoryPublishing(false);
+    }
+  }
+
+  function openStoryViewer(groupIndex: number) {
+    setActiveStoryGroup(groupIndex);
+    setActiveStoryIndex(0);
+    setActiveMediaIndex(0);
+  }
+
+  function closeStoryViewer() {
+    setActiveStoryGroup(null);
+    setActiveStoryIndex(0);
+    setActiveMediaIndex(0);
+  }
+
+  function getCurrentStory() {
+    if (activeStoryGroup === null) return null;
+    return stories[activeStoryGroup]?.stories[activeStoryIndex] || null;
+  }
+
+  function nextStory() {
+    if (activeStoryGroup === null) return;
+
+    const group = stories[activeStoryGroup];
+    const story = group?.stories[activeStoryIndex];
+
+    if (!group || !story) return;
+
+    if (story.story_type === "media" && activeMediaIndex < story.media.length - 1) {
+      setActiveMediaIndex((index) => index + 1);
+      return;
+    }
+
+    if (activeStoryIndex < group.stories.length - 1) {
+      setActiveStoryIndex((index) => index + 1);
+      setActiveMediaIndex(0);
+      return;
+    }
+
+    if (activeStoryGroup < stories.length - 1) {
+      setActiveStoryGroup((index) => index === null ? null : index + 1);
+      setActiveStoryIndex(0);
+      setActiveMediaIndex(0);
+      return;
+    }
+
+    closeStoryViewer();
+  }
+
+  function previousStory() {
+    if (activeStoryGroup === null) return;
+
+    const group = stories[activeStoryGroup];
+    const story = group?.stories[activeStoryIndex];
+
+    if (!group || !story) return;
+
+    if (story.story_type === "media" && activeMediaIndex > 0) {
+      setActiveMediaIndex((index) => index - 1);
+      return;
+    }
+
+    if (activeStoryIndex > 0) {
+      const previous = group.stories[activeStoryIndex - 1];
+      setActiveStoryIndex((index) => index - 1);
+      setActiveMediaIndex(
+        previous?.story_type === "media"
+          ? Math.max(0, previous.media.length - 1)
+          : 0
+      );
+      return;
+    }
+
+    if (activeStoryGroup > 0) {
+      const previousGroup = stories[activeStoryGroup - 1];
+      const lastStoryIndex = Math.max(0, (previousGroup?.stories.length || 1) - 1);
+      const previous = previousGroup?.stories[lastStoryIndex];
+
+      setActiveStoryGroup((index) => index === null ? null : index - 1);
+      setActiveStoryIndex(lastStoryIndex);
+      setActiveMediaIndex(
+        previous?.story_type === "media"
+          ? Math.max(0, previous.media.length - 1)
+          : 0
+      );
+    }
+  }
+
+  // Record a view when a Story becomes active.
+  useEffect(() => {
+    const story = getCurrentStory();
+
+    if (!story || !userId || story.user_id === userId) return;
+
+    let cancelled = false;
+
+    async function recordView() {
+      const { error } = await supabase
+        .from("story_views")
+        .insert({
+          story_id: story!.id,
+          viewer_id: userId,
+        });
+
+      // A duplicate view is normal: the viewer has already seen this Story.
+      // PostgreSQL error 23505 means the unique story/viewer record already exists.
+      if (error && error.code !== "23505") {
+        console.error("Story view recording error:", error);
+        return;
+      }
+
+      if (!cancelled) {
+        setViewedStoryIds((current) =>
+          current.includes(story!.id)
+            ? current
+            : [...current, story!.id]
+        );
+      }
+    }
+
+    recordView();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeStoryGroup, activeStoryIndex, userId, stories]);
+
+  async function toggleLike(post: Post) {
+    if (!userId || busyPost) return;
+    setBusyPost(post.id);
+
+    try {
+      if (post.liked) {
+        const { error } = await supabase.from("post_likes")
+          .delete().eq("post_id", post.id).eq("user_id", userId);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from("post_likes").insert({
+          post_id: post.id, user_id: userId,
+        });
+        if (error) throw error;
+      }
+      await refreshFeed(userId);
+    } catch (error) {
+      console.error("Like error:", error);
+      showNotice("Unable to update your like. Please try again.");
+    } finally {
+      setBusyPost("");
+    }
+  }
+
+  async function toggleDislike(post: Post) {
+    if (!userId || busyPost) return;
+    setBusyPost(post.id);
+
+    try {
+      if (post.disliked) {
+        const { error } = await supabase.from("post_dislikes")
+          .delete().eq("post_id", post.id).eq("user_id", userId);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from("post_dislikes").insert({
+          post_id: post.id, user_id: userId,
+        });
+        if (error) throw error;
+      }
+      await refreshFeed(userId);
+    } catch (error) {
+      console.error("Dislike error:", error);
+      showNotice("Unable to update your dislike. Please try again.");
+    } finally {
+      setBusyPost("");
+    }
+  }
+
+  async function toggleSave(post: Post) {
+    if (!userId || busyPost) return;
+    setBusyPost(post.id);
+
+    try {
+      if (post.saved) {
+        const { error } = await supabase.from("saved_posts")
+          .delete().eq("post_id", post.id).eq("user_id", userId);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from("saved_posts").insert({
+          post_id: post.id, user_id: userId,
+        });
+        if (error) throw error;
+      }
+      await refreshFeed(userId);
+      showNotice(post.saved ? "Post removed from saved." : "Post saved!");
+    } catch (error) {
+      console.error("Save post error:", error);
+      showNotice("Unable to update saved posts.");
+    } finally {
+      setBusyPost("");
+    }
+  }
+
+  async function toggleReshare(post: Post) {
+    if (!userId || busyPost) return;
+    setBusyPost(post.id);
+
+    try {
+      if (post.reposted) {
+        const { error } = await supabase.from("reposts")
+          .delete().eq("post_id", post.id).eq("user_id", userId);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from("reposts").insert({
+          post_id: post.id, user_id: userId,
+        });
+        if (error) throw error;
+      }
+      await refreshFeed(userId);
+      showNotice(post.reposted ? "Reshare removed." : "Post reshared!");
+    } catch (error) {
+      console.error("Reshare error:", error);
+      showNotice("Unable to update your reshare.");
+    } finally {
+      setBusyPost("");
+    }
+  }
+
+  async function publishComment(postId: string) {
+    const content = (commentText[postId] || "").trim();
+    if (!content || !userId || busyPost) return;
+
+    setBusyPost(postId);
+
+    try {
+      const { error } = await supabase.from("comments").insert({
+        post_id: postId, user_id: userId, content,
+      });
+      if (error) throw error;
+
+      setCommentText((current) => ({ ...current, [postId]: "" }));
+      await refreshFeed(userId);
+      showNotice("Comment published!");
+    } catch (error) {
+      console.error("Comment error:", error);
+      showNotice("Unable to publish your comment.");
+    } finally {
+      setBusyPost("");
+    }
+  }
+
+  async function sharePost(postId: string) {
+    const url = `${window.location.origin}/feed#post-${postId}`;
+
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: "BharatGram",
+          text: "Check out this post on BharatGram!",
+          url,
+        });
+      } else {
+        await navigator.clipboard.writeText(url);
+        showNotice("Post link copied!");
+      }
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return;
+
+      try {
+        await navigator.clipboard.writeText(url);
+        showNotice("Post link copied!");
+      } catch {
+        showNotice(url);
+      }
+    }
+  }
+
+  function toggleComments(postId: string) {
+    setCommentOpen((current) =>
+      current.includes(postId)
+        ? current.filter((id) => id !== postId)
+        : [...current, postId]
     );
   }
 
+  const inputClass =
+    "w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none focus:border-green-600 focus:ring-2 focus:ring-green-100";
+
+  const currentStoryGroup =
+    activeStoryGroup === null ? null : stories[activeStoryGroup];
+
+  const currentStory = currentStoryGroup?.stories[activeStoryIndex] || null;
+
+  const currentStoryMedia =
+    currentStory?.story_type === "media"
+      ? currentStory.media[activeMediaIndex] || null
+      : null;
+
+  const currentStorySegments = currentStory?.story_type === "media"
+    ? currentStory.media.length
+    : 1;
+
   return (
     <main className="min-h-screen bg-transparent pb-20 text-slate-900 lg:pb-8">
-      {/* Mobile and tablet header */}
       <header className="sticky top-0 z-40 border-b border-white/60 bg-white/85 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 lg:px-8">
-          <a href="/feed" className="text-2xl font-black tracking-tight">
+          <Link href="/feed" className="text-2xl font-black tracking-tight">
             <span className="text-orange-600">Bharat</span>
             <span className="text-green-700">Gram</span>
-          </a>
+          </Link>
 
           <div className="hidden w-80 md:block">
-            <input
-              type="search"
-              placeholder="Search BharatGram"
-              className="w-full rounded-xl bg-slate-100 px-4 py-2.5 text-sm outline-none transition focus:ring-2 focus:ring-green-600"
-            />
+            <input type="search" placeholder="Search BharatGram"
+              className="w-full rounded-xl bg-slate-100 px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-green-600" />
           </div>
 
           <div className="flex items-center gap-4">
-            <button
-              onClick={() => showNotice("Messaging is coming soon.")}
-              className="text-2xl transition hover:scale-110"
-              aria-label="Messages"
-            >
-              ✉
-            </button>
-            <button
-              onClick={() => showNotice("Notifications are coming soon.")}
-              className="text-2xl transition hover:scale-110"
-              aria-label="Notifications"
-            >
-              ♡
-            </button>
-            <a
-              href="/profile"
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-orange-400 via-white to-green-600 text-xs font-black text-slate-800 ring-2 ring-white"
-              aria-label="Your profile"
-            >
-              BG
-            </a>
+            <button onClick={() => showNotice("Messaging is coming soon.")}
+              className="text-2xl" aria-label="Messages">✉</button>
+            <button onClick={() => showNotice("Notifications are coming soon.")}
+              className="text-2xl" aria-label="Notifications">♡</button>
+            <Link href="/profile"
+              className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-orange-400 via-white to-green-600 text-xs font-black ring-2 ring-white"
+              aria-label="Your profile">
+              {userAvatar ? <img src={userAvatar} alt="" className="h-full w-full object-cover" /> : initials(userName)}
+            </Link>
           </div>
         </div>
       </header>
 
       {notice && (
-        <div className="fixed left-1/2 top-20 z-[70] -translate-x-1/2 rounded-full bg-slate-900 px-5 py-3 text-sm font-medium text-white shadow-xl">
+        <div role="status"
+          className="fixed left-1/2 top-20 z-[100] max-w-[90%] -translate-x-1/2 rounded-full bg-slate-900 px-5 py-3 text-center text-sm font-medium text-white shadow-xl">
           {notice}
         </div>
       )}
 
-      {/* Main responsive layout */}
       <div className="mx-auto grid max-w-7xl gap-8 px-3 py-6 sm:px-5 lg:grid-cols-[230px_minmax(0,600px)_300px] lg:px-8">
-
-        {/* Desktop navigation */}
         <aside className="hidden lg:block">
           <nav className="sticky top-24 space-y-2">
             {[
@@ -271,383 +1017,256 @@ export default function FeedPage() {
               ["＋", "Create", "#"],
               ["♙", "Profile", "/profile"],
             ].map(([icon, label, href]) => (
-              <a
-                key={label}
-                href={href}
+              <a key={label} href={href}
                 onClick={(event) => {
                   if (href === "#") {
                     event.preventDefault();
-                    if (label === "Create") {
-                      setComposerOpen(true);
-                    } else {
-                      showNotice(`${label} is coming soon.`);
-                    }
+                    if (label === "Create") setComposerOpen(true);
+                    else showNotice(`${label} is coming soon.`);
                   }
                 }}
                 className={`flex items-center gap-4 rounded-xl px-4 py-3.5 text-base transition hover:bg-white/80 ${
-                  label === "Home"
-                    ? "bg-white/80 font-bold text-green-800 shadow-sm"
-                    : "font-medium text-slate-700"
-                }`}
-              >
-                <span className="w-7 text-center text-2xl">{icon}</span>
-                {label}
+                  label === "Home" ? "bg-white/80 font-bold text-green-800 shadow-sm" : "font-medium text-slate-700"
+                }`}>
+                <span className="w-7 text-center text-2xl">{icon}</span>{label}
               </a>
             ))}
           </nav>
-
           <div className="mt-12 px-4 text-xs leading-6 text-slate-500">
-            About · Help · Privacy · Terms
-            <br />
-            © 2026 BharatGram
-            <br />
-            Create | Share | Connect | Earn
+            About · Help · Privacy · Terms<br />© 2026 BharatGram<br />Create | Share | Connect | Earn
           </div>
         </aside>
 
-        {/* Central feed */}
         <section className="min-w-0 space-y-6">
-
-          {/* Stories */}
+          {/* STORIES */}
           <div className="rounded-2xl border border-white/70 bg-white/80 p-4 shadow-sm backdrop-blur">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="font-bold text-slate-800">Stories</h2>
-              <button
-                onClick={() => showNotice("All stories are coming soon.")}
-                className="text-xs font-semibold text-green-700"
-              >
-                See all
-              </button>
+              <button onClick={() => refreshStories().catch(() => showNotice("Unable to refresh Stories."))}
+                className="text-xs font-semibold text-green-700">Refresh</button>
             </div>
 
             <div className="flex gap-4 overflow-x-auto pb-2">
-              {stories.map((story, index) => (
-                <button
-                  key={story.name}
-                  onClick={() =>
-                    index === 0
-                      ? showNotice("Story creation is coming soon.")
-                      : setActiveStory(story.name)
-                  }
-                  className="flex w-[66px] shrink-0 flex-col items-center gap-2"
-                >
-                  <span
-                    className={`flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br ${story.color} p-[3px]`}
-                  >
-                    <span className="flex h-full w-full items-center justify-center rounded-full border-2 border-white bg-slate-100 text-sm font-bold text-slate-800">
-                      {story.initials}
+              <button onClick={openStoryComposer}
+                className="flex w-[66px] shrink-0 flex-col items-center gap-2">
+                <span className="relative flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-orange-400 via-white to-green-600 p-[3px]">
+                  <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-full border-2 border-white bg-slate-100 text-sm font-bold text-slate-800">
+                    {userAvatar ? <img src={userAvatar} alt="" className="h-full w-full object-cover" /> : initials(userName)}
+                  </span>
+                  <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-green-700 text-lg font-bold text-white">+</span>
+                </span>
+                <span className="w-full truncate text-center text-xs text-slate-600">Your story</span>
+              </button>
+
+              {stories.map((group, index) => (
+                <button key={group.user_id} onClick={() => openStoryViewer(index)}
+                  className="flex w-[66px] shrink-0 flex-col items-center gap-2">
+                  <span className={`flex h-16 w-16 items-center justify-center rounded-full p-[3px] ${
+                    group.hasUnseen
+                      ? "bg-gradient-to-br from-orange-400 via-pink-500 to-purple-600"
+                      : "bg-slate-300"
+                  }`}>
+                    <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-full border-2 border-white bg-slate-100 text-sm font-bold text-slate-800">
+                      {group.avatarUrl ? <img src={group.avatarUrl} alt="" className="h-full w-full object-cover" /> : initials(group.authorName)}
                     </span>
                   </span>
                   <span className="w-full truncate text-center text-xs text-slate-600">
-                    {story.name}
+                    {group.user_id === userId ? "Your story" : group.username}
                   </span>
                 </button>
               ))}
+
+              {storyLoading && <span className="self-center text-xs text-slate-500">Loading Stories...</span>}
             </div>
+
+            {stories.length === 0 && (
+              <p className="mt-2 text-xs text-slate-400">No active Stories yet. Share your first moment!</p>
+            )}
           </div>
 
-          {/* Create post */}
+          {/* POST COMPOSER */}
           <div className="rounded-2xl border border-white/70 bg-white/80 p-4 shadow-sm backdrop-blur">
             <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-orange-400 via-white to-green-600 text-sm font-black text-slate-800">
-                BG
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-orange-400 via-white to-green-600 text-sm font-black">
+                {userAvatar ? <img src={userAvatar} alt="" className="h-full w-full object-cover" /> : initials(userName)}
               </div>
-              <button
-                onClick={() => setComposerOpen(true)}
-                className="flex-1 rounded-full bg-slate-100 px-5 py-3 text-left text-sm text-slate-500 transition hover:bg-slate-200"
-              >
+              <button onClick={() => setComposerOpen(true)}
+                className="flex-1 rounded-full bg-slate-100 px-5 py-3 text-left text-sm text-slate-500 transition hover:bg-slate-200">
                 Share something with India...
               </button>
             </div>
 
             <div className="mt-4 grid grid-cols-3 border-t border-slate-100 pt-3 text-sm font-semibold text-slate-600">
-              <button
-                onClick={() => showNotice("Photo upload will be connected next.")}
-                className="rounded-lg py-2 transition hover:bg-orange-50"
-              >
-                📷 Photo
-              </button>
-              <button
-                onClick={() => showNotice("Video upload will be connected next.")}
-                className="rounded-lg py-2 transition hover:bg-green-50"
-              >
-                🎬 Video
-              </button>
-              <button
-                onClick={() => setComposerOpen(true)}
-                className="rounded-lg py-2 transition hover:bg-blue-50"
-              >
-                ✍️ Text
-              </button>
+              <button onClick={() => showNotice("Photo posts are coming in the next stage.")}
+                className="rounded-lg py-2 hover:bg-orange-50">📷 Photo</button>
+              <button onClick={() => showNotice("Video posts are coming in the next stage.")}
+                className="rounded-lg py-2 hover:bg-green-50">🎬 Video</button>
+              <button onClick={() => setComposerOpen(true)}
+                className="rounded-lg py-2 hover:bg-blue-50">✍️ Text</button>
             </div>
           </div>
 
-          {/* Post composer */}
           {composerOpen && (
-            <div className="rounded-2xl border border-white/70 bg-white/90 p-5 shadow-lg backdrop-blur">
+            <form onSubmit={publishTextPost}
+              className="rounded-2xl border border-white/70 bg-white/90 p-5 shadow-lg backdrop-blur">
               <div className="mb-4 flex items-center justify-between">
                 <h3 className="font-bold">Create a post</h3>
-                <button
-                  onClick={() => setComposerOpen(false)}
-                  className="text-xl text-slate-500"
-                  aria-label="Close composer"
-                >
-                  ×
-                </button>
+                <button type="button" onClick={() => setComposerOpen(false)}
+                  className="text-xl text-slate-500" aria-label="Close composer">×</button>
               </div>
-              <textarea
-                value={newPostText}
-                onChange={(event) => setNewPostText(event.target.value)}
-                placeholder="What would you like to share with India?"
-                rows={4}
-                className="w-full resize-none rounded-xl border border-slate-200 bg-white p-4 text-sm outline-none focus:border-green-600 focus:ring-2 focus:ring-green-100"
-              />
-              <div className="mt-3 flex justify-end gap-2">
-                <button
-                  onClick={() => setComposerOpen(false)}
-                  className="rounded-full px-5 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={publishTextPost}
-                  className="rounded-full bg-green-700 px-6 py-2 text-sm font-bold text-white transition hover:bg-green-800"
-                >
-                  Publish
-                </button>
+              <textarea value={newPostText} onChange={(event) => setNewPostText(event.target.value)}
+                placeholder="What would you like to share with India?" rows={4} maxLength={5000}
+                className={inputClass + " resize-none"} />
+              <div className="mt-3 flex justify-between gap-2">
+                <span className="self-center text-xs text-slate-400">{newPostText.length}/5000</span>
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => setComposerOpen(false)}
+                    className="rounded-full px-5 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+                  <button type="submit" disabled={publishing || !newPostText.trim()}
+                    className="rounded-full bg-green-700 px-6 py-2 text-sm font-bold text-white transition hover:bg-green-800 disabled:opacity-50">
+                    {publishing ? "Publishing..." : "Publish"}
+                  </button>
+                </div>
               </div>
-            </div>
+            </form>
           )}
 
-          {/* Feed posts */}
-          {posts.map((post) => (
-            <article
-              key={post.id}
-              id={`post-${post.id}`}
-              className="overflow-hidden rounded-2xl border border-white/70 bg-white/90 shadow-sm backdrop-blur"
-            >
-              {/* Post header */}
-              <div className="flex items-center justify-between p-4">
-                <div className="flex min-w-0 items-center gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-orange-300 to-green-500 p-[2px]">
-                    <div className="flex h-full w-full items-center justify-center rounded-full bg-white text-sm font-bold text-slate-800">
-                      {post.avatar}
+          {/* FEED POSTS */}
+          {loading ? (
+            <div className="rounded-2xl bg-white/85 p-10 text-center shadow-sm">
+              <div className="mx-auto mb-4 h-9 w-9 animate-spin rounded-full border-4 border-green-200 border-t-green-700" />
+              <p className="text-sm font-semibold text-slate-600">Loading your BharatGram Feed...</p>
+            </div>
+          ) : posts.length === 0 ? (
+            <div className="rounded-2xl border border-white/70 bg-white/85 px-5 py-14 text-center shadow-sm">
+              <div className="text-5xl">🇮🇳</div>
+              <h2 className="mt-4 text-xl font-black text-slate-800">Welcome to BharatGram!</h2>
+              <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-slate-500">
+                Your real Feed is ready. Be the first to share a moment with the BharatGram community.
+              </p>
+              <button onClick={() => setComposerOpen(true)}
+                className="mt-6 rounded-full bg-green-700 px-7 py-3 text-sm font-bold text-white hover:bg-green-800">
+                Create your first post
+              </button>
+            </div>
+          ) : (
+            posts.map((post) => (
+              <article key={post.id} id={`post-${post.id}`}
+                className="overflow-hidden rounded-2xl border border-white/70 bg-white/90 shadow-sm backdrop-blur">
+                <div className="flex items-center justify-between p-4">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-orange-300 to-green-500 p-[2px]">
+                      <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-white text-sm font-bold text-slate-800">
+                        {post.avatarUrl ? <img src={post.avatarUrl} alt="" className="h-full w-full object-cover" /> : initials(post.authorName)}
+                      </div>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-slate-900">{post.authorName}</p>
+                      <p className="truncate text-xs text-slate-500">@{post.username}</p>
+                      <p className="text-[11px] text-slate-400">{timeAgo(post.created_at)}</p>
                     </div>
                   </div>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-bold text-slate-900">
-                      {post.name}
-                    </p>
-                    <p className="truncate text-xs text-slate-500">
-                      @{post.username} · {post.location}
-                    </p>
-                    <p className="text-[11px] text-slate-400">{post.time}</p>
-                  </div>
+                  <button onClick={() => showNotice("More post options are coming soon.")}
+                    className="rounded-full px-3 py-2 text-xl text-slate-600 hover:bg-slate-100"
+                    aria-label="More post options">⋯</button>
                 </div>
-                <button
-                  onClick={() => showNotice("More post options are coming soon.")}
-                  className="rounded-full px-3 py-2 text-xl text-slate-600 hover:bg-slate-100"
-                  aria-label="More post options"
-                >
-                  ⋯
-                </button>
-              </div>
 
-              {/* Post text */}
-              <p className="px-4 pb-4 text-sm leading-6 text-slate-800">
-                {post.text}
-              </p>
+                {post.content && <p className="whitespace-pre-wrap break-words px-4 pb-5 text-sm leading-6 text-slate-800">{post.content}</p>}
 
-              {/* Post image */}
-              {post.image && (
-                <img
-                  src={post.image}
-                  alt={`Photo shared by ${post.name}`}
-                  className="max-h-[650px] w-full bg-slate-100 object-cover"
-                />
-              )}
-
-              {/* Engagement counts */}
-              <div className="flex items-center justify-between px-4 py-3 text-xs text-slate-500 sm:text-sm">
-                <span>
-                  ❤️ {post.likes} · 👎 {post.dislikes}
-                </span>
-                <button
-                  onClick={() => toggleComments(post.id)}
-                  className="hover:text-green-700"
-                >
-                  {post.comments} comments
-                </button>
-              </div>
-
-              <div className="mx-4 border-t border-slate-100" />
-
-              {/* Actions */}
-              <div className="grid grid-cols-5 gap-0.5 px-1 py-2 sm:px-2">
-                <button
-                  onClick={() => toggleLike(post.id)}
-                  className={`rounded-lg py-3 text-xs font-semibold transition hover:bg-slate-50 sm:text-sm ${
-                    liked.includes(post.id)
-                      ? "text-red-600"
-                      : "text-slate-600"
-                  }`}
-                >
-                  {liked.includes(post.id) ? "❤️ Liked" : "♡ Like"}
-                </button>
-
-                <button
-                  onClick={() => toggleDislike(post.id)}
-                  className={`rounded-lg py-3 text-xs font-semibold transition hover:bg-slate-50 sm:text-sm ${
-                    disliked.includes(post.id)
-                      ? "text-orange-600"
-                      : "text-slate-600"
-                  }`}
-                >
-                  {disliked.includes(post.id) ? "👎 Disliked" : "👎 Dislike"}
-                </button>
-
-                <button
-                  onClick={() => toggleComments(post.id)}
-                  className="rounded-lg py-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 sm:text-sm"
-                >
-                  💬 Comment
-                </button>
-
-                <button
-                  onClick={() => toggleReshare(post.id)}
-                  className={`rounded-lg py-3 text-xs font-semibold transition hover:bg-slate-50 sm:text-sm ${
-                    reshared.includes(post.id)
-                      ? "text-green-700"
-                      : "text-slate-600"
-                  }`}
-                >
-                  🔁 {reshared.includes(post.id) ? "Shared" : "Reshare"}
-                </button>
-
-                <button
-                  onClick={() => sharePost(post.id)}
-                  className="rounded-lg py-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 sm:text-sm"
-                >
-                  ↗ Share
-                </button>
-              </div>
-
-              {/* Save post */}
-              <div className="flex justify-end px-4 pb-3">
-                <button
-                  onClick={() => toggleSave(post.id)}
-                  className={`text-xs font-semibold ${
-                    saved.includes(post.id)
-                      ? "text-green-700"
-                      : "text-slate-500"
-                  }`}
-                >
-                  {saved.includes(post.id) ? "🔖 Saved" : "＋ Save"}
-                </button>
-              </div>
-
-              {/* Comments area */}
-              {commentOpen.includes(post.id) && (
-                <div className="border-t border-slate-100 bg-slate-50/80 p-4">
-                  <div className="flex gap-2">
-                    <input
-                      value={commentText}
-                      onChange={(event) => setCommentText(event.target.value)}
-                      placeholder="Write a comment..."
-                      className="min-w-0 flex-1 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm outline-none focus:border-green-600"
-                    />
-                    <button
-                      onClick={() => {
-                        if (!commentText.trim()) return;
-                        showNotice("Comment feature will be connected to Supabase.");
-                        setCommentText("");
-                      }}
-                      className="rounded-full bg-green-700 px-5 py-2 text-sm font-bold text-white hover:bg-green-800"
-                    >
-                      Send
-                    </button>
-                  </div>
+                <div className="flex items-center justify-between px-4 py-3 text-xs text-slate-500 sm:text-sm">
+                  <span>❤️ {post.likes} likes <span className="ml-3">👎 {post.dislikes} dislikes</span></span>
+                  <button onClick={() => toggleComments(post.id)} className="hover:text-green-700">
+                    {post.comments.length} comments
+                  </button>
                 </div>
-              )}
-            </article>
-          ))}
 
-          <p className="pb-5 text-center text-xs text-slate-500">
-            You are viewing sample BharatGram posts.
-          </p>
+                <div className="mx-4 border-t border-slate-100" />
+
+                <div className="grid grid-cols-5 gap-0.5 px-1 py-2 sm:px-2">
+                  <button disabled={busyPost === post.id} onClick={() => toggleLike(post)}
+                    aria-pressed={post.liked}
+                    className={`rounded-lg py-3 text-[11px] font-semibold transition hover:bg-slate-50 sm:text-sm ${post.liked ? "text-red-600" : "text-slate-600"}`}>
+                    {post.liked ? "❤️ Liked" : "♡ Like"}
+                  </button>
+                  <button disabled={busyPost === post.id} onClick={() => toggleDislike(post)}
+                    aria-pressed={post.disliked}
+                    className={`rounded-lg py-3 text-[11px] font-semibold transition hover:bg-slate-50 sm:text-sm ${post.disliked ? "text-orange-700" : "text-slate-600"}`}>
+                    {post.disliked ? "👎 Disliked" : "👎 Dislike"}
+                  </button>
+                  <button onClick={() => toggleComments(post.id)}
+                    className="rounded-lg py-3 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50 sm:text-sm">💬 Comment</button>
+                  <button disabled={busyPost === post.id} onClick={() => toggleReshare(post)}
+                    aria-pressed={post.reposted}
+                    className={`rounded-lg py-3 text-[11px] font-semibold transition hover:bg-slate-50 sm:text-sm ${post.reposted ? "text-blue-700" : "text-blue-600"}`}>
+                    🔁 {post.reshares}<span className="hidden sm:inline">{post.reposted ? " Reshared" : " Reshare"}</span><span className="sm:hidden"> Repost</span>
+                  </button>
+                  <button onClick={() => sharePost(post.id)}
+                    className="rounded-lg py-3 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50 sm:text-sm">↗ Share</button>
+                </div>
+
+                <div className="flex justify-end px-4 pb-3">
+                  <button disabled={busyPost === post.id} onClick={() => toggleSave(post)}
+                    className={`text-xs font-semibold ${post.saved ? "text-green-700" : "text-slate-500"}`}>
+                    {post.saved ? "🔖 Saved" : "＋ Save"}
+                  </button>
+                </div>
+
+                {commentOpen.includes(post.id) && (
+                  <div className="border-t border-slate-100 bg-slate-50/80 p-4">
+                    <div className="space-y-3">
+                      {post.comments.map((comment) => (
+                        <div key={comment.id} className="text-sm">
+                          <span className="font-bold text-slate-800">{comment.authorName}</span>{" "}
+                          <span className="text-slate-700">{comment.content}</span>
+                          <p className="mt-1 text-[11px] text-slate-400">{timeAgo(comment.created_at)}</p>
+                        </div>
+                      ))}
+                      {post.comments.length === 0 && <p className="text-xs text-slate-500">Be the first to comment.</p>}
+                    </div>
+                    <form onSubmit={(event) => { event.preventDefault(); publishComment(post.id); }}
+                      className="mt-4 flex gap-2">
+                      <input value={commentText[post.id] || ""}
+                        onChange={(event) => setCommentText((current) => ({ ...current, [post.id]: event.target.value }))}
+                        placeholder="Write a comment..." maxLength={2000}
+                        className="min-w-0 flex-1 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm outline-none focus:border-green-600" />
+                      <button type="submit"
+                        disabled={busyPost === post.id || !(commentText[post.id] || "").trim()}
+                        className="rounded-full bg-green-700 px-5 py-2 text-sm font-bold text-white hover:bg-green-800 disabled:opacity-50">Send</button>
+                    </form>
+                  </div>
+                )}
+              </article>
+            ))
+          )}
+
+          {!loading && posts.length > 0 && (
+            <p className="pb-5 text-center text-xs text-slate-500">You're all caught up on BharatGram. 🇮🇳</p>
+          )}
         </section>
 
-        {/* Right sidebar */}
         <aside className="hidden lg:block">
           <div className="sticky top-24 space-y-6">
             <div className="flex items-center gap-3 rounded-2xl border border-white/70 bg-white/75 p-4 shadow-sm">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-orange-400 via-white to-green-600 text-sm font-black text-slate-800">
-                BG
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-orange-400 via-white to-green-600 text-sm font-black">
+                {userAvatar ? <img src={userAvatar} alt="" className="h-full w-full object-cover" /> : initials(userName)}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="font-bold">Your account</p>
-                <p className="text-xs text-slate-500">@youraccount</p>
+                <p className="truncate font-bold">{userName}</p>
+                <p className="truncate text-xs text-slate-500">@{userUsername}</p>
               </div>
-              <a href="/profile" className="text-xs font-bold text-green-700">
-                Account
-              </a>
+              <Link href="/profile" className="text-xs font-bold text-green-700">Account</Link>
             </div>
-
             <div className="rounded-2xl border border-white/70 bg-white/75 p-5 shadow-sm">
-              <div className="mb-5 flex items-center justify-between">
-                <h3 className="text-sm font-bold text-slate-700">
-                  Suggested for you
-                </h3>
-                <button
-                  onClick={() => showNotice("More suggestions are coming soon.")}
-                  className="text-xs font-semibold text-green-700"
-                >
-                  See all
-                </button>
-              </div>
-
-              <div className="space-y-5">
-                {suggestions.map((person) => (
-                  <div
-                    key={person.username}
-                    className="flex items-center gap-3"
-                  >
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-orange-200 to-green-200 text-xs font-bold text-slate-800">
-                      {person.initials}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-bold">
-                        {person.name}
-                      </p>
-                      <p className="truncate text-xs text-slate-500">
-                        @{person.username}
-                      </p>
-                    </div>
-                    <button
-                      onClick={() => toggleFollow(person.username)}
-                      className="text-xs font-bold text-green-700 hover:text-green-900"
-                    >
-                      {following.includes(person.username)
-                        ? "Following"
-                        : "Follow"}
-                    </button>
-                  </div>
-                ))}
-              </div>
+              <h3 className="mb-4 text-sm font-bold text-slate-700">Welcome to BharatGram</h3>
+              <p className="text-sm leading-6 text-slate-600">Discover stories, share your moments and connect with people across India.</p>
+              <p className="mt-4 text-xs font-semibold text-green-800">Create • Share • Connect • Earn 🇮🇳</p>
             </div>
-
-            <div className="px-2 text-xs leading-6 text-slate-500">
-              About · Help · Privacy · Terms · Locations
-              <br />
-              © 2026 BharatGram
-              <br />
-              Create | Share | Connect | Earn 🇮🇳
-            </div>
+            <div className="px-2 text-xs leading-6 text-slate-500">About · Help · Privacy · Terms<br />© 2026 BharatGram</div>
           </div>
         </aside>
       </div>
 
-      {/* Mobile bottom navigation */}
+      {/* MOBILE NAVIGATION */}
       <nav className="fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t border-white/70 bg-white/95 px-2 py-2 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] backdrop-blur-xl lg:hidden">
         {[
           ["⌂", "Home"],
@@ -657,53 +1276,196 @@ export default function FeedPage() {
           ["♙", "Profile"],
         ].map(([icon, label]) =>
           label === "Profile" ? (
-            <a
-              key={label}
-              href="/profile"
-              className="flex min-w-0 flex-col items-center gap-1 px-3 py-1 text-xs font-semibold text-slate-600"
-            >
-              <span className="text-2xl leading-7">{icon}</span>
-              <span>{label}</span>
-            </a>
+            <Link key={label} href="/profile"
+              className="flex min-w-0 flex-col items-center gap-1 px-3 py-1 text-xs font-semibold text-slate-600">
+              <span className="text-2xl leading-7">{icon}</span><span>{label}</span>
+            </Link>
           ) : (
-            <button
-              key={label}
+            <button key={label}
               onClick={() => {
                 if (label === "Create") {
                   setComposerOpen(true);
-                } else if (label !== "Home") {
-                  showNotice(`${label} is coming soon.`);
-                }
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                } else if (label !== "Home") showNotice(`${label} is coming soon.`);
               }}
-              className={`flex min-w-0 flex-col items-center gap-1 px-3 py-1 text-xs font-semibold ${
-                label === "Home" ? "text-green-800" : "text-slate-600"
-              }`}
-            >
-              <span className="text-2xl leading-7">{icon}</span>
-              <span>{label}</span>
+              className={`flex min-w-0 flex-col items-center gap-1 px-3 py-1 text-xs font-semibold ${label === "Home" ? "text-green-800" : "text-slate-600"}`}>
+              <span className="text-2xl leading-7">{icon}</span><span>{label}</span>
             </button>
           )
         )}
       </nav>
 
-      {/* Story preview */}
-      {activeStory && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80 p-4">
-          <div className="relative flex h-[70vh] w-full max-w-sm flex-col items-center justify-center rounded-3xl bg-gradient-to-br from-orange-400 via-pink-500 to-purple-700 text-white shadow-2xl">
-            <button
-              onClick={() => setActiveStory(null)}
-              className="absolute right-5 top-4 text-3xl"
-              aria-label="Close story"
-            >
-              ×
-            </button>
-            <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-full border-4 border-white text-2xl font-bold">
-              {activeStory.slice(0, 2).toUpperCase()}
+      {/* STORY CREATION */}
+      {storyComposerOpen && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto bg-black/70 p-3 sm:p-6">
+          <div className="my-auto w-full max-w-xl rounded-3xl bg-white p-5 shadow-2xl sm:p-7">
+            <div className="mb-5 flex items-center justify-between">
+              <div>
+                <h2 className="text-xl font-black text-slate-900">Create a Story</h2>
+                <p className="mt-1 text-xs text-slate-500">Share a moment with India.</p>
+              </div>
+              <button onClick={closeStoryComposer} disabled={storyPublishing}
+                className="rounded-full px-3 py-1 text-2xl text-slate-500 hover:bg-slate-100"
+                aria-label="Close Story creator">×</button>
             </div>
-            <h2 className="text-2xl font-bold">{activeStory}</h2>
-            <p className="mt-2 text-sm text-white/80">
-              Story preview demonstration
-            </p>
+
+            <div className="mb-5 grid grid-cols-2 rounded-xl bg-slate-100 p-1">
+              <button onClick={() => setStoryMode("media")}
+                className={`rounded-lg py-3 text-sm font-bold ${storyMode === "media" ? "bg-white text-green-800 shadow" : "text-slate-500"}`}>
+                📸 Photo / Video
+              </button>
+              <button onClick={() => setStoryMode("text")}
+                className={`rounded-lg py-3 text-sm font-bold ${storyMode === "text" ? "bg-white text-green-800 shadow" : "text-slate-500"}`}>
+                ✍️ Text Story
+              </button>
+            </div>
+
+            {storyMode === "media" ? (
+              <>
+                <div className="rounded-2xl border-2 border-dashed border-green-200 bg-green-50/50 p-6 text-center">
+                  <div className="text-4xl">📸</div>
+                  <p className="mt-3 font-bold text-slate-800">Add photos and videos</p>
+                  <p className="mt-1 text-xs text-slate-500">You can select multiple photos and videos together.</p>
+                  <label className="mt-4 inline-flex cursor-pointer rounded-full bg-green-700 px-6 py-3 text-sm font-bold text-white hover:bg-green-800">
+                    Choose media
+                    <input type="file"
+                      accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm"
+                      multiple onChange={handleStoryFiles} className="hidden" disabled={storyPublishing} />
+                  </label>
+                  <p className="mt-3 text-[11px] text-slate-500">JPG, PNG, WEBP, MP4, MOV or WEBM · Maximum 50 MB per file</p>
+                </div>
+
+                {storyFiles.length > 0 && (
+                  <div className="mt-5">
+                    <div className="mb-3 flex items-center justify-between">
+                      <h3 className="text-sm font-bold text-slate-800">Selected media ({storyFiles.length})</h3>
+                      <span className="text-xs text-slate-400">Upload order is preserved</span>
+                    </div>
+                    <div className="grid max-h-72 grid-cols-2 gap-3 overflow-y-auto sm:grid-cols-3">
+                      {storyFiles.map((item, index) => (
+                        <div key={`${item.file.name}-${index}`} className="relative overflow-hidden rounded-xl bg-slate-100">
+                          {item.mediaType === "photo" ? (
+                            <img src={item.previewUrl} alt={item.file.name} className="h-36 w-full object-cover" />
+                          ) : (
+                            <video src={item.previewUrl} className="h-36 w-full object-cover" muted playsInline />
+                          )}
+                          <span className="absolute bottom-2 left-2 rounded-full bg-black/70 px-2 py-1 text-[10px] font-bold text-white">
+                            {item.mediaType === "photo" ? "PHOTO" : "VIDEO"}
+                          </span>
+                          <button type="button" onClick={() => removeStoryFile(index)}
+                            disabled={storyPublishing}
+                            className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-lg text-white"
+                            aria-label={`Remove ${item.file.name}`}>×</button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div>
+                <div className={`flex min-h-[280px] items-center justify-center rounded-2xl p-6 ${backgroundClass(storyBackground)}`}>
+                  <p className="w-full whitespace-pre-wrap break-words text-center text-2xl font-bold text-white drop-shadow-lg">
+                    {storyText.trim() || "Your Story will appear here..."}
+                  </p>
+                </div>
+                <textarea value={storyText} onChange={(event) => setStoryText(event.target.value)}
+                  maxLength={1000} rows={4} placeholder="Write your Story..."
+                  className={inputClass + " mt-4 resize-none"} />
+                <div className="mt-2 flex justify-between text-xs text-slate-400">
+                  <span>Keep it short and expressive.</span><span>{storyText.length}/1000</span>
+                </div>
+                <p className="mb-2 mt-5 text-sm font-bold text-slate-700">Choose a background</p>
+                <div className="flex flex-wrap gap-3">
+                  {STORY_BACKGROUNDS.map((background) => (
+                    <button key={background.id} type="button"
+                      onClick={() => setStoryBackground(background.id)}
+                      title={background.label}
+                      className={`h-11 w-11 rounded-full ${background.style} ${storyBackground === background.id ? "ring-4 ring-green-300 ring-offset-2" : "ring-1 ring-slate-200"}`} />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="mt-6 flex justify-end gap-3">
+              <button onClick={closeStoryComposer} disabled={storyPublishing}
+                className="rounded-full px-5 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-50">Cancel</button>
+              <button onClick={publishStory}
+                disabled={storyPublishing || (storyMode === "media" ? storyFiles.length === 0 : !storyText.trim())}
+                className="rounded-full bg-green-700 px-7 py-3 text-sm font-bold text-white hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-50">
+                {storyPublishing ? "Publishing..." : "Publish Story"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* STORY VIEWER */}
+      {currentStoryGroup && currentStory && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black p-0 sm:p-4">
+          <div className="relative flex h-full w-full max-w-md flex-col overflow-hidden bg-black sm:h-[92vh] sm:rounded-2xl">
+            <div className="absolute left-3 right-3 top-3 z-20 flex gap-1">
+              {Array.from({ length: currentStorySegments }).map((_, index) => (
+                <div key={index} className="h-1 flex-1 overflow-hidden rounded-full bg-white/40">
+                  <div className={`h-full rounded-full ${
+                    index < activeMediaIndex ? "bg-white" :
+                    index === activeMediaIndex ? "bg-white" : "bg-transparent"
+                  }`} />
+                </div>
+              ))}
+            </div>
+
+            <div className="absolute left-0 right-0 top-7 z-20 flex items-center justify-between px-4 py-3 text-white">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/60 bg-gradient-to-br from-orange-400 to-green-600 text-xs font-bold">
+                  {currentStoryGroup.avatarUrl
+                    ? <img src={currentStoryGroup.avatarUrl} alt="" className="h-full w-full object-cover" />
+                    : initials(currentStoryGroup.authorName)}
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold">{currentStoryGroup.authorName}</p>
+                  <p className="text-[10px] text-white/70">
+                    Story {activeStoryIndex + 1} of {currentStoryGroup.stories.length}
+                    {" · "}{timeAgo(currentStory.published_at)}
+                    {" · "}{storyTimeRemaining(currentStory.expires_at)}
+                  </p>
+                </div>
+              </div>
+              <button onClick={closeStoryViewer}
+                className="ml-3 rounded-full px-3 py-1 text-3xl text-white"
+                aria-label="Close Story">×</button>
+            </div>
+
+            <div className="flex min-h-0 flex-1 items-center justify-center">
+              {currentStory.story_type === "text" ? (
+                <div className={`flex h-full w-full items-center justify-center px-8 py-24 ${backgroundClass(currentStory.background_style)}`}>
+                  <p className="max-h-full w-full overflow-y-auto whitespace-pre-wrap break-words text-center text-3xl font-bold leading-relaxed text-white drop-shadow-lg">
+                    {currentStory.text_content}
+                  </p>
+                </div>
+              ) : currentStoryMedia?.media_type === "photo" ? (
+                <img src={currentStoryMedia.url} alt="BharatGram Story"
+                  className="max-h-full max-w-full object-contain" />
+              ) : currentStoryMedia?.media_type === "video" ? (
+                <video key={currentStoryMedia.id} src={currentStoryMedia.url}
+                  className="max-h-full max-w-full object-contain"
+                  controls autoPlay playsInline />
+              ) : (
+                <div className="px-6 text-center text-sm text-white/70">This Story media is unavailable.</div>
+              )}
+            </div>
+
+            <button onClick={previousStory}
+              className="absolute bottom-1/2 left-2 z-20 flex h-12 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/30 text-3xl text-white"
+              aria-label="Previous Story">‹</button>
+
+            <button onClick={nextStory}
+              className="absolute bottom-1/2 right-2 z-20 flex h-12 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/30 text-3xl text-white"
+              aria-label="Next Story">›</button>
+
+            <div className="absolute bottom-3 left-0 right-0 z-20 text-center text-[10px] text-white/60">
+              Create | Share | Connect | Earn
+            </div>
           </div>
         </div>
       )}
