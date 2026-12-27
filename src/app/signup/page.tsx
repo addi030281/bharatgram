@@ -3,7 +3,11 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { supabase } from "@/lib/supabase";
+
+const INSTAGRAM_URL =
+  "https://www.instagram.com/thebharatgram?jplx=aHN6aTh5aDB3cnNp";
 
 export default function SignupPage() {
   const [fullName, setFullName] = useState("");
@@ -46,7 +50,6 @@ export default function SignupPage() {
     setLoading(true);
 
     try {
-      // Check username availability securely through Supabase.
       const {
         data: usernameAvailable,
         error: usernameCheckError,
@@ -68,7 +71,6 @@ export default function SignupPage() {
         return;
       }
 
-      // Create the BharatGram account.
       const { data, error: signupError } =
         await supabase.auth.signUp({
           email: email.trim(),
@@ -209,6 +211,61 @@ export default function SignupPage() {
               autoComplete="email"
               className={inputClass}
             />
+          </div>
+
+          {/* BharatGram Instagram invitation */}
+          <div className="rounded-2xl border border-orange-200 bg-gradient-to-r from-orange-50 via-white to-green-50 p-4">
+            <div className="flex items-center gap-3">
+              <Image
+                src="/brand/icon%20logo.png.png"
+                alt="BharatGram logo"
+                width={52}
+                height={52}
+                className="h-13 w-13 shrink-0 rounded-xl object-cover shadow-sm"
+              />
+
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-bold text-slate-900">
+                  Stay connected with BharatGram
+                </p>
+                <p className="mt-1 text-sm text-slate-600">
+                  Follow our official Instagram account.
+                </p>
+                <p className="mt-1 text-sm font-semibold text-slate-800">
+                  @thebharatgram
+                </p>
+              </div>
+            </div>
+
+            <a
+              href={INSTAGRAM_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 via-pink-600 to-orange-500 px-4 py-3 text-sm font-bold text-white shadow-md transition hover:brightness-110"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="19"
+                height="19"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <rect x="3" y="3" width="18" height="18" rx="5" />
+                <circle cx="12" cy="12" r="4" />
+                <circle cx="18" cy="6" r="1" fill="currentColor" />
+              </svg>
+              Follow us on Instagram
+            </a>
+
+            <p className="mt-2 text-center text-xs text-slate-500">
+              Opens our official Instagram profile in a new tab.
+              Return here when you're ready to continue signup.
+            </p>
           </div>
 
           <div>

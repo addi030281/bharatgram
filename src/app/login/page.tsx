@@ -6,6 +6,9 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 
+const OFFICIAL_ACCOUNT_ID =
+  "438a3ca2-8c7a-4fc0-bf5f-4cee61f283d2";
+
 function EyeIcon({ visible }: { visible: boolean }) {
   return visible ? (
     <svg
@@ -62,20 +65,61 @@ export default function LoginPage() {
     setError("");
 
     try {
-      const { error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      });
+      const { data, error: loginError } =
+        await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
 
-      if (error) {
-        setError(error.message);
+      if (loginError) {
+        setError(loginError.message);
+        return;
+      }
+
+      const currentUser = data.user;
+
+      if (!currentUser) {
+        setError("Unable to identify your account. Please try again.");
+        return;
+      }
+
+      // Official BharatGram account does not need to follow itself.
+      if (currentUser.id === OFFICIAL_ACCOUNT_ID) {
+        router.replace("/feed");
+        router.refresh();
+        return;
+      }
+
+      // Check permanent onboarding completion.
+      const { data: completion, error: completionError } =
+        await supabase
+          .from("onboarding_completions")
+          .select("user_id")
+          .eq("user_id", currentUser.id)
+          .maybeSingle();
+
+      if (completionError) {
+        console.error("Onboarding check error:", completionError);
+
+        await supabase.auth.signOut();
+
+        setError(
+          "We couldn't verify your onboarding status. Please try logging in again."
+        );
         return;
       }
 
       setMessage("Login successful! Opening BharatGram...");
-      router.push("/feed");
+
+      if (completion) {
+        router.replace("/feed");
+      } else {
+        router.replace("/follow-official");
+      }
+
       router.refresh();
-    } catch {
+    } catch (error) {
+      console.error("Login error:", error);
       setError("Something went wrong. Please try again.");
     } finally {
       setLoading(false);

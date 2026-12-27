@@ -1,16 +1,17 @@
-
 "use client";
-
+import { supabase } from "@/lib/supabase";
 import {
   useCallback,
   useEffect,
+  useRef,
   useState,
   type FormEvent,
   type ChangeEvent,
 } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { supabase } from "@/lib/supabase";
+import StoryInteractions from "./StoryInteractions";
+import StoryViewersPanel from "./StoryViewersPanel";
 
 type Post = {
   id: string;
@@ -137,6 +138,7 @@ export default function FeedPage() {
   const [posts, setPosts] = useState<Post[]>([]);
   const [stories, setStories] = useState<StoryGroup[]>([]);
   const [viewedStoryIds, setViewedStoryIds] = useState<string[]>([]);
+  const trackedStoryImpressions = useRef(new Set<string>());
 
   const [userId, setUserId] = useState("");
   const [userName, setUserName] = useState("BharatGram Member");
@@ -409,7 +411,29 @@ export default function FeedPage() {
         }
 
         const currentUser = data.user;
+// Official BharatGram account does not need to follow itself.
+const officialAccountId =
+  "438a3ca2-8c7a-4fc0-bf5f-4cee61f283d2";
 
+if (currentUser.id !== officialAccountId) {
+  const { data: completion, error: completionError } =
+    await supabase
+      .from("onboarding_completions")
+      .select("user_id")
+      .eq("user_id", currentUser.id)
+      .maybeSingle();
+
+  if (completionError) {
+    throw completionError;
+  }
+
+  if (!active) return;
+
+  if (!completion) {
+    router.replace("/follow-official");
+    return;
+  }
+}
         const { data: profile, error: profileError } = await supabase
           .from("profiles")
           .select("full_name, username, avatar_url")
@@ -680,15 +704,36 @@ export default function FeedPage() {
     setActiveMediaIndex(0);
   }
 
-  function closeStoryViewer() {
-    setActiveStoryGroup(null);
-    setActiveStoryIndex(0);
-    setActiveMediaIndex(0);
-  }
-
   function getCurrentStory() {
     if (activeStoryGroup === null) return null;
     return stories[activeStoryGroup]?.stories[activeStoryIndex] || null;
+  }
+
+  async function recordStoryEvent(story: Story, eventType: string) {
+    if (!userId || story.user_id === userId) return;
+
+    const { error } = await supabase.from("story_events").insert({
+      story_id: story.id,
+      actor_id: userId,
+      event_type: eventType,
+      event_data: {},
+    });
+
+    if (error) {
+      console.error(`Story event recording error (${eventType}):`, error);
+    }
+  }
+
+  function closeStoryViewer(recordExit = true) {
+    const story = getCurrentStory();
+
+    if (recordExit && story) {
+      void recordStoryEvent(story, "story_exit");
+    }
+
+    setActiveStoryGroup(null);
+    setActiveStoryIndex(0);
+    setActiveMediaIndex(0);
   }
 
   function nextStory() {
@@ -699,10 +744,14 @@ export default function FeedPage() {
 
     if (!group || !story) return;
 
+    void recordStoryEvent(story, "story_forward");
+
     if (story.story_type === "media" && activeMediaIndex < story.media.length - 1) {
       setActiveMediaIndex((index) => index + 1);
       return;
     }
+
+    void recordStoryEvent(story, "story_complete");
 
     if (activeStoryIndex < group.stories.length - 1) {
       setActiveStoryIndex((index) => index + 1);
@@ -717,7 +766,7 @@ export default function FeedPage() {
       return;
     }
 
-    closeStoryViewer();
+    closeStoryViewer(false);
   }
 
   function previousStory() {
@@ -727,6 +776,8 @@ export default function FeedPage() {
     const story = group?.stories[activeStoryIndex];
 
     if (!group || !story) return;
+
+    void recordStoryEvent(story, "story_back");
 
     if (story.story_type === "media" && activeMediaIndex > 0) {
       setActiveMediaIndex((index) => index - 1);
@@ -758,6 +809,19 @@ export default function FeedPage() {
       );
     }
   }
+
+  // Record one impression per Story per viewing session.
+  useEffect(() => {
+    const story = getCurrentStory();
+
+    if (!story || !userId || story.user_id === userId) return;
+
+    if (trackedStoryImpressions.current.has(story.id)) return;
+
+    trackedStoryImpressions.current.add(story.id);
+
+    void recordStoryEvent(story, "story_impression");
+  }, [activeStoryGroup, activeStoryIndex, userId, stories]);
 
   // Record a view when a Story becomes active.
   useEffect(() => {
@@ -1431,7 +1495,7 @@ export default function FeedPage() {
                   </p>
                 </div>
               </div>
-              <button onClick={closeStoryViewer}
+              <button onClick={() => closeStoryViewer()}
                 className="ml-3 rounded-full px-3 py-1 text-3xl text-white"
                 aria-label="Close Story">×</button>
             </div>
@@ -1463,9 +1527,19 @@ export default function FeedPage() {
               className="absolute bottom-1/2 right-2 z-20 flex h-12 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/30 text-3xl text-white"
               aria-label="Next Story">›</button>
 
-            <div className="absolute bottom-3 left-0 right-0 z-20 text-center text-[10px] text-white/60">
-              Create | Share | Connect | Earn
-            </div>
+  {currentStory.user_id === userId ? (
+  <div className="absolute bottom-3 left-0 right-0 z-30 flex items-center justify-center">
+    <StoryViewersPanel storyId={currentStory.id} />
+  </div>
+) : (
+  <div className="absolute bottom-3 left-3 right-3 z-30">
+    <StoryInteractions
+      storyId={currentStory.id}
+      userId={userId}
+      isOwnStory={false}
+    />
+  </div>
+)}
           </div>
         </div>
       )}
