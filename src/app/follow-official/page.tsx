@@ -222,7 +222,7 @@ export default function FollowOfficialPage() {
 
             <div className="rounded-xl bg-green-50 p-4">
               <p className="font-bold text-green-800">
-                You're now part of the BharatGram community!
+                You&apos;re now part of the BharatGram community!
               </p>
               <p className="mt-1 text-sm text-green-700">
                 Your follow and onboarding completion have been saved.

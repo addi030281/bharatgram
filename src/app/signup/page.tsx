@@ -264,7 +264,7 @@ export default function SignupPage() {
 
             <p className="mt-2 text-center text-xs text-slate-500">
               Opens our official Instagram profile in a new tab.
-              Return here when you're ready to continue signup.
+              Return here when you&apos;re ready to continue signup.
             </p>
           </div>
 

@@ -64,8 +64,8 @@ export default function ForgotPasswordPage() {
           </h1>
 
           <p className="mt-3 text-sm leading-6 text-gray-600">
-            Don't worry! Enter your registered email address.
-            We'll send you a secure link to reset your password.
+            Don&apos;t worry! Enter your registered email address.
+            We&apos;ll send you a secure link to reset your password.
           </p>
         </div>
 

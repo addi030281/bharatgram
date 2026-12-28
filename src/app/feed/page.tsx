@@ -473,10 +473,18 @@ if (currentUser.id !== officialAccountId) {
   useEffect(() => {
     if (!userId) return;
 
-    refreshStories().catch((error) => {
-      console.error("Stories loading error:", error);
-      showNotice(error instanceof Error ? error.message : "Unable to load Stories.");
-    });
+    const timer = window.setTimeout(() => {
+      refreshStories().catch((error) => {
+        console.error("Stories loading error:", error);
+        showNotice(
+          error instanceof Error ? error.message : "Unable to load Stories."
+        );
+      });
+    }, 0);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
   }, [userId, refreshStories, showNotice]);
 
   useEffect(() => {
@@ -1304,7 +1312,7 @@ if (currentUser.id !== officialAccountId) {
           )}
 
           {!loading && posts.length > 0 && (
-            <p className="pb-5 text-center text-xs text-slate-500">You're all caught up on BharatGram. 🇮🇳</p>
+            <p className="pb-5 text-center text-xs text-slate-500">You&apos;re all caught up on BharatGram. 🇮🇳</p>
           )}
         </section>
 

@@ -16,6 +16,18 @@ type Profile = {
   avatar_url: string;
 };
 
+type ProfileStats = {
+  posts_count: number;
+  followers_count: number;
+  following_count: number;
+};
+
+const EMPTY_STATS: ProfileStats = {
+  posts_count: 0,
+  followers_count: 0,
+  following_count: 0,
+};
+
 export default function ProfilePage() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -26,6 +38,8 @@ export default function ProfilePage() {
   const [userId, setUserId] = useState("");
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState("");
+  const [stats, setStats] = useState<ProfileStats>(EMPTY_STATS);
+  const [statsLoading, setStatsLoading] = useState(false);
 
   const [form, setForm] = useState({
     full_name: "",
@@ -34,10 +48,40 @@ export default function ProfilePage() {
     website: "",
   });
 
+  async function loadStats(profileId: string) {
+    setStatsLoading(true);
+
+    const { data, error } = await supabase.rpc("get_profile_stats", {
+      p_profile_id: profileId,
+    });
+
+    if (error) {
+      console.error("Profile statistics error:", error);
+      setStatsLoading(false);
+      return;
+    }
+
+    const result = Array.isArray(data) ? data[0] : data;
+
+    if (result) {
+      setStats({
+        posts_count: Number(result.posts_count ?? 0),
+        followers_count: Number(result.followers_count ?? 0),
+        following_count: Number(result.following_count ?? 0),
+      });
+    }
+
+    setStatsLoading(false);
+  }
+
   useEffect(() => {
+    let active = true;
+
     async function loadProfile() {
       const { data: userData, error: userError } =
         await supabase.auth.getUser();
+
+      if (!active) return;
 
       if (userError || !userData.user) {
         setMessage("Please log in to view your profile.");
@@ -55,6 +99,8 @@ export default function ProfilePage() {
         )
         .eq("id", user.id)
         .maybeSingle();
+
+      if (!active) return;
 
       if (error) {
         console.error("Profile loading error:", error);
@@ -89,10 +135,67 @@ export default function ProfilePage() {
       });
       setPhotoPreview(loadedProfile.avatar_url);
       setLoading(false);
+
+      await loadStats(user.id);
     }
 
     loadProfile();
+
+    return () => {
+      active = false;
+    };
   }, []);
+
+  // Refresh counts when this profile's follow or post activity changes.
+  useEffect(() => {
+    if (!userId) return;
+
+    const refresh = () => {
+      void loadStats(userId);
+    };
+
+    const channel = supabase
+      .channel(`own-profile-stats-${userId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "follows",
+          filter: `follower_id=eq.${userId}`,
+        },
+        refresh
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "follows",
+          filter: `following_id=eq.${userId}`,
+        },
+        refresh
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "posts",
+          filter: `user_id=eq.${userId}`,
+        },
+        refresh
+      )
+      .subscribe();
+
+    const handleFocus = () => refresh();
+    window.addEventListener("focus", handleFocus);
+
+    return () => {
+      window.removeEventListener("focus", handleFocus);
+      void supabase.removeChannel(channel);
+    };
+  }, [userId]);
 
   function showMessage(text: string) {
     setMessage(text);
@@ -289,6 +392,26 @@ export default function ProfilePage() {
     }
   }
 
+  function formatCount(count: number) {
+    if (count <= 9999) return count.toLocaleString("en-IN");
+
+    return new Intl.NumberFormat("en", {
+      notation: "compact",
+      maximumFractionDigits: 1,
+    }).format(count);
+  }
+
+  function scrollToPosts() {
+    setActiveTab("Posts");
+
+    window.setTimeout(() => {
+      document.getElementById("posts-grid")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 50);
+  }
+
   const initials = (profile?.full_name || "BG")
     .split(" ")
     .filter(Boolean)
@@ -338,6 +461,24 @@ export default function ProfilePage() {
       </main>
     );
   }
+
+  const profileStats = [
+    {
+      label: "Posts",
+      count: stats.posts_count,
+      onClick: scrollToPosts,
+    },
+    {
+      label: "Followers",
+      count: stats.followers_count,
+      href: `/profile/${encodeURIComponent(profile.username)}/followers`,
+    },
+    {
+      label: "Following",
+      count: stats.following_count,
+      href: `/profile/${encodeURIComponent(profile.username)}/following`,
+    },
+  ];
 
   return (
     <main className="min-h-screen pb-24 text-slate-900 lg:pb-8">
@@ -405,12 +546,6 @@ export default function ProfilePage() {
                 </div>
               </div>
 
-              <div className="mt-7 flex justify-center gap-8 border-y border-slate-100 py-5 text-center sm:justify-start sm:gap-12 sm:border-0">
-                <div><p className="text-xl font-black">0</p><p className="text-sm text-slate-500">Posts</p></div>
-                <div><p className="text-xl font-black">0</p><p className="text-sm text-slate-500">Followers</p></div>
-                <div><p className="text-xl font-black">0</p><p className="text-sm text-slate-500">Following</p></div>
-              </div>
-
               <div className="mt-5 text-center sm:text-left">
                 <h2 className="text-lg font-bold">{profile.full_name}</h2>
                 {profile.bio && (
@@ -436,6 +571,52 @@ export default function ProfilePage() {
                 </p>
                 <p className="mt-2 text-xs text-slate-400">BharatGram member</p>
               </div>
+
+              {/* Mobile: three equal columns. Desktop: inline statistics. */}
+              <div className="mt-7 grid grid-cols-3 divide-x divide-slate-200 border-y border-slate-100 py-4 text-center sm:flex sm:justify-start sm:gap-7 sm:divide-x-0 sm:border-0 sm:py-2 sm:text-left">
+                {profileStats.map((item) => {
+                  const content = (
+                    <>
+                      <span className="block text-xl font-black text-slate-900 sm:inline">
+                        {formatCount(item.count)}
+                      </span>
+                      <span className="mt-1 block text-xs text-slate-500 sm:ml-1.5 sm:mt-0 sm:inline sm:text-sm">
+                        {item.label}
+                      </span>
+                    </>
+                  );
+
+                  const commonClass =
+                    "min-w-0 px-2 transition hover:text-green-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2 sm:px-0";
+
+                  return item.href ? (
+                    <Link
+                      key={item.label}
+                      href={item.href}
+                      title={`${item.count.toLocaleString("en-IN")} ${item.label}`}
+                      className={commonClass}
+                    >
+                      {content}
+                    </Link>
+                  ) : (
+                    <button
+                      key={item.label}
+                      type="button"
+                      onClick={item.onClick}
+                      title={`${item.count.toLocaleString("en-IN")} ${item.label}`}
+                      className={commonClass}
+                    >
+                      {content}
+                    </button>
+                  );
+                })}
+              </div>
+              {statsLoading && (
+                <p className="mt-1 text-center text-xs text-slate-400 sm:text-left">
+                  Updating profile statistics...
+                </p>
+              )}
+
             </div>
           </div>
         </section>
@@ -473,7 +654,7 @@ export default function ProfilePage() {
                     />
                   </label>
                   <p className="mt-2 text-xs text-slate-500">
-                    JPG, PNG or WEBP · Maximum 5 MB
+                    JPG, PNG or WEBP • Maximum 5 MB
                   </p>
                 </div>
               </div>
@@ -564,7 +745,7 @@ export default function ProfilePage() {
           </section>
         )}
 
-        <section className="mt-8">
+        <section id="posts-grid" className="mt-8 scroll-mt-24">
           <div className="flex justify-center border-y border-white/80">
             {["Posts", "Reels", "Saved"].map((tab) => (
               <button
@@ -609,7 +790,7 @@ export default function ProfilePage() {
         </section>
 
         <footer className="py-8 text-center text-xs text-slate-500">
-          © 2026 BharatGram · Create | Share | Connect | Earn
+          © 2026 BharatGram • Create | Share | Connect | Earn
         </footer>
       </div>
 
