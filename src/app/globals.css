@@ -56,3 +56,225 @@ textarea,
 select {
   font: inherit;
 }
+
+/* Approved BharatGram desktop navigation: fixed 72px rail, 245px on hover.
+   The rail overlays the content when expanded; it never changes the feed grid width. */
+.feed-redesign-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 18px 12px 32px;
+  gap: 24px;
+}
+.feed-desktop-sidebar { display: none; }
+
+@media (min-width: 1265px) {
+  .feed-redesign-grid {
+    width: calc(100% - 72px);
+    margin: 0 0 0 72px;
+    padding: 28px clamp(20px, 2.2vw, 36px) 40px;
+    grid-template-columns: minmax(0, 650px) minmax(250px, 290px);
+    justify-content: center;
+    align-items: start;
+    column-gap: clamp(22px, 2.4vw, 36px);
+    row-gap: 24px;
+  }
+  .feed-desktop-sidebar {
+    position: fixed;
+    z-index: 80;
+    inset: 0 auto 0 0;
+    display: block;
+    width: 72px;
+    padding: 16px 8px;
+    overflow: visible;
+    background: #fff;
+    border-right: 1px solid #dbdbdb;
+    transition: width .22s ease, box-shadow .22s ease;
+  }
+  .feed-desktop-sidebar:hover,
+  .feed-desktop-sidebar:focus-within {
+    width: 245px;
+    box-shadow: 12px 0 28px rgba(0,0,0,.10);
+  }
+  .feed-instagram-sidebar {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    gap: 8px;
+    padding: 0;
+    overflow: visible;
+    background: transparent;
+  }
+  .feed-sidebar-brand,
+  .feed-sidebar-item {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 48px;
+    gap: 16px;
+    padding: 10px 13px;
+    border: 0;
+    border-radius: 10px;
+    color: #262626;
+    background: transparent;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .feed-sidebar-brand { min-height: 66px; margin-bottom: 12px; }
+  .feed-sidebar-logo {
+    display: inline-flex;
+    flex: 0 0 28px;
+    width: 28px;
+    height: 28px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9px;
+    background: linear-gradient(135deg,#f97316,#fff 52%,#16a34a);
+    color: #172033;
+    font-size: 17px;
+    font-weight: 900;
+  }
+  .feed-sidebar-wordmark,
+  .feed-sidebar-label {
+    display: inline-block;
+    overflow: hidden;
+    width: 0;
+    opacity: 0;
+    font-size: 15px;
+    transition: opacity .12s ease;
+  }
+  .feed-sidebar-icon {
+    display: inline-flex;
+    flex: 0 0 28px;
+    width: 28px;
+    justify-content: center;
+    align-items: center;
+    font-size: 27px;
+    line-height: 1;
+  }
+  .feed-sidebar-item:hover,
+  .feed-sidebar-item:focus-visible,
+  .feed-sidebar-item.is-active { background: #f5f5f5; }
+  .feed-sidebar-primary,
+  .feed-sidebar-secondary { display: flex; flex-direction: column; gap: 7px; }
+  .feed-sidebar-secondary { margin-top: auto; }
+  .feed-sidebar-unread {
+    display: none;
+    width: 7px;
+    height: 7px;
+    margin-left: auto;
+    border-radius: 50%;
+    background: #e11d48;
+  }
+  .feed-sidebar-more { position: relative; }
+  .feed-sidebar-more summary { list-style: none; }
+  .feed-sidebar-more summary::-webkit-details-marker { display: none; }
+  .feed-sidebar-more-menu {
+    position: absolute;
+    left: 60px;
+    bottom: 0;
+    z-index: 90;
+    display: none;
+    min-width: 190px;
+    padding: 8px;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    background: white;
+    box-shadow: 0 8px 28px rgba(0,0,0,.14);
+  }
+  .feed-sidebar-more[open] .feed-sidebar-more-menu { display: grid; }
+  .feed-sidebar-more-menu button {
+    padding: 11px 12px;
+    border-radius: 8px;
+    text-align: left;
+    color: #262626;
+  }
+  .feed-sidebar-more-menu button:hover { background: #f5f5f5; }
+  .feed-desktop-sidebar:hover .feed-sidebar-wordmark,
+  .feed-desktop-sidebar:focus-within .feed-sidebar-wordmark,
+  .feed-desktop-sidebar:hover .feed-sidebar-label,
+  .feed-desktop-sidebar:focus-within .feed-sidebar-label {
+    width: auto;
+    opacity: 1;
+  }
+  .feed-desktop-sidebar:hover .feed-sidebar-unread,
+  .feed-desktop-sidebar:focus-within .feed-sidebar-unread { display: inline-block; }
+  .feed-redesign-mobile-nav { display: none !important; }
+}
+
+@media (min-width: 768px) and (max-width: 1264px) {
+  .feed-redesign-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 650px);
+    justify-content: center;
+    width: calc(100% - 72px);
+    max-width: none;
+    margin: 0 0 0 72px;
+    padding: 24px 20px 48px;
+    gap: 0;
+  }
+  .feed-desktop-sidebar {
+    position: fixed;
+    z-index: 80;
+    inset: 0 auto 0 0;
+    display: block;
+    width: 72px;
+    padding: 16px 8px;
+    overflow-y: auto;
+    background: #fff;
+    border-right: 1px solid #e5e7eb;
+  }
+  .feed-instagram-sidebar {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    gap: 8px;
+  }
+  .feed-sidebar-brand,
+  .feed-sidebar-item {
+    display: flex;
+    min-height: 48px;
+    width: 100%;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    padding: 10px 0;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: #262626;
+    text-decoration: none;
+  }
+  .feed-sidebar-brand { min-height: 58px; }
+  .feed-sidebar-logo {
+    display: flex;
+    width: 30px;
+    height: 30px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9px;
+    background: linear-gradient(135deg,#f97316,#fff 52%,#16a34a);
+    font-weight: 900;
+  }
+  .feed-sidebar-icon { font-size: 25px; line-height: 1; }
+  .feed-sidebar-wordmark,
+  .feed-sidebar-label,
+  .feed-sidebar-unread,
+  .feed-sidebar-secondary { display: none !important; }
+  .feed-redesign-grid > aside:last-child { display: none !important; }
+  .feed-redesign-mobile-nav { display: none !important; }
+}
+
+@media (max-width: 767px) {
+  .feed-redesign-grid {
+    display: block;
+    width: 100%;
+    max-width: 650px;
+    margin: 0 auto;
+    padding: 0 0 16px;
+  }
+  .feed-redesign-grid > aside { display: none !important; }
+}
