@@ -1224,3 +1224,13 @@ button {
     width: 100% !important;
   }
 }
+
+
+/* Final spacing reset for the fixed navigation rail: do not offset the feed
+   a second time with the old phantom-column padding. */
+@media (min-width: 1150px) {
+  .feed-redesign-grid {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+}
