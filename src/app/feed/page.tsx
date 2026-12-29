@@ -100,6 +100,8 @@ type SelectedStoryFile = {
   mediaType: "photo" | "video";
 };
 
+const FEED_PAGE_SIZE = 8;
+
 const STORY_BACKGROUNDS = [
   {
     id: "tricolour",
@@ -178,6 +180,13 @@ export default function FeedPage() {
   const router = useRouter();
 
   const [posts, setPosts] = useState<Post[]>([]);
+  const [hasMorePosts, setHasMorePosts] = useState(true);
+  const [loadingMorePosts, setLoadingMorePosts] = useState(false);
+  const [postsLoadError, setPostsLoadError] = useState("");
+  const loadingMoreRef = useRef(false);
+  const feedSentinelRef = useRef<HTMLDivElement | null>(null);
+  const loadedPostCountRef = useRef(0);
+  const lastPostCursorRef = useRef<{ created_at: string; id: string } | null>(null);
   const [stories, setStories] = useState<StoryGroup[]>([]);
   const [viewedStoryIds, setViewedStoryIds] = useState<string[]>([]);
   const trackedStoryImpressions = useRef(new Set<string>());
@@ -219,175 +228,260 @@ export default function FeedPage() {
     window.setTimeout(() => setNotice(""), 3500);
   }, []);
 
-  const refreshFeed = useCallback(async (currentUserId: string) => {
-    const { data: postRows, error: postError } = await supabase
-      .from("posts")
-      .select("id, user_id, post_type, content, created_at")
-      .in("post_type", ["photo", "carousel", "video"])
-      .order("created_at", { ascending: false });
+  const refreshFeed = useCallback(
+    async (
+      currentUserId: string,
+      options?: { append?: boolean; refreshLoaded?: boolean }
+    ) => {
+      const append = Boolean(options?.append);
+      const requestedCount = options?.refreshLoaded
+        ? Math.max(loadedPostCountRef.current, FEED_PAGE_SIZE)
+        : FEED_PAGE_SIZE;
 
-    if (postError) throw postError;
+      let postQuery = supabase
+        .from("posts")
+        .select("id, user_id, post_type, content, created_at")
+        .in("post_type", ["photo", "carousel", "video"])
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false });
 
-    const rows = postRows || [];
+      if (append) {
+        const cursor = lastPostCursorRef.current;
 
-    if (rows.length === 0) {
-      setPosts([]);
-      return;
-    }
-
-    const postIds = rows.map((post) => post.id);
-    const authorIds = [...new Set(rows.map((post) => post.user_id))];
-
-    const { data: mediaRows, error: mediaError } = await supabase
-      .from("post_media")
-      .select("id, post_id, media_type, storage_path, position")
-      .in("post_id", postIds)
-      .order("position", { ascending: true });
-
-    if (mediaError) throw mediaError;
-
-    const signedMediaRows = await Promise.all(
-      (mediaRows || []).map(async (media) => {
-        const { data, error } = await supabase.storage
-          .from("posts")
-          .createSignedUrl(media.storage_path, 60 * 60);
-
-        if (error) {
-          console.error("Post signed URL error:", error);
-          return null;
+        if (!cursor) {
+          setHasMorePosts(false);
+          return;
         }
 
-        return {
-          id: media.id,
-          post_id: media.post_id,
-          media_type: media.media_type as "photo" | "video",
-          position: media.position,
-          url: data.signedUrl,
-        };
-      })
-    );
+        postQuery = postQuery
+          .or(
+            `created_at.lt.${cursor.created_at},and(created_at.eq.${cursor.created_at},id.lt.${cursor.id})`
+          )
+          .limit(FEED_PAGE_SIZE);
+      } else {
+        postQuery = postQuery.range(0, requestedCount - 1);
+      }
 
-    const mediaByPost = new Map<string, PostMedia[]>();
+      const { data: postRows, error: postError } = await postQuery;
 
-    signedMediaRows.forEach((media) => {
-      if (!media) return;
+      if (postError) throw postError;
 
-      const current = mediaByPost.get(media.post_id) || [];
+      const rows = postRows || [];
 
-      current.push({
-        id: media.id,
-        media_type: media.media_type,
-        position: media.position,
-        url: media.url,
-      });
+      if (rows.length === 0) {
+        if (append) {
+          setHasMorePosts(false);
+          return;
+        }
 
-      mediaByPost.set(media.post_id, current);
-    });
+        setPosts([]);
+        loadedPostCountRef.current = 0;
+        lastPostCursorRef.current = null;
+        setHasMorePosts(false);
+        setPostsLoadError("");
+        return;
+      }
 
-    const [
-      authorResult,
-      likeResult,
-      dislikeResult,
-      commentResult,
-      savedResult,
-      repostResult,
-    ] = await Promise.all([
-      supabase.rpc("get_post_authors", { user_ids: authorIds }),
-      supabase.from("post_likes").select("post_id, user_id").in("post_id", postIds),
-      supabase.from("post_dislikes").select("post_id, user_id").in("post_id", postIds),
-      supabase
-        .from("comments")
-        .select("id, post_id, user_id, content, created_at")
+      const postIds = rows.map((post) => post.id);
+      const authorIds = [...new Set(rows.map((post) => post.user_id))];
+
+      const { data: mediaRows, error: mediaError } = await supabase
+        .from("post_media")
+        .select("id, post_id, media_type, storage_path, position")
         .in("post_id", postIds)
-        .order("created_at", { ascending: true }),
-      supabase
-        .from("saved_posts")
-        .select("post_id")
-        .eq("user_id", currentUserId)
-        .in("post_id", postIds),
-      supabase.from("reposts").select("post_id, user_id").in("post_id", postIds),
-    ]);
+        .order("position", { ascending: true });
 
-    if (authorResult.error) throw authorResult.error;
-    if (likeResult.error) throw likeResult.error;
-    if (dislikeResult.error) throw dislikeResult.error;
-    if (commentResult.error) throw commentResult.error;
-    if (savedResult.error) throw savedResult.error;
-    if (repostResult.error) throw repostResult.error;
+      if (mediaError) throw mediaError;
 
-    const authors = (authorResult.data || []) as Author[];
-    const authorMap = new Map(authors.map((author) => [author.id, author]));
+      const signedMediaRows = await Promise.all(
+        (mediaRows || []).map(async (media) => {
+          const { data, error } = await supabase.storage
+            .from("posts")
+            .createSignedUrl(media.storage_path, 60 * 60);
 
-    const likes = likeResult.data || [];
-    const dislikes = dislikeResult.data || [];
-    const commentRows = commentResult.data || [];
-    const savedRows = savedResult.data || [];
-    const repostRows = repostResult.data || [];
+          if (error) {
+            console.error("Post signed URL error:", error);
+            return null;
+          }
 
-    const commentAuthorIds = [
-      ...new Set(commentRows.map((comment) => comment.user_id)),
-    ];
+          return {
+            id: media.id,
+            post_id: media.post_id,
+            media_type: media.media_type as "photo" | "video",
+            position: media.position,
+            url: data.signedUrl,
+          };
+        })
+      );
 
-    let commentAuthors: Author[] = [];
+      const mediaByPost = new Map<string, PostMedia[]>();
 
-    if (commentAuthorIds.length > 0) {
-      const { data, error } = await supabase.rpc("get_post_authors", {
-        user_ids: commentAuthorIds,
+      signedMediaRows.forEach((media) => {
+        if (!media) return;
+
+        const current = mediaByPost.get(media.post_id) || [];
+
+        current.push({
+          id: media.id,
+          media_type: media.media_type,
+          position: media.position,
+          url: media.url,
+        });
+
+        mediaByPost.set(media.post_id, current);
       });
 
-      if (error) throw error;
-      commentAuthors = (data || []) as Author[];
+      const [
+        authorResult,
+        likeResult,
+        dislikeResult,
+        commentResult,
+        savedResult,
+        repostResult,
+      ] = await Promise.all([
+        supabase.rpc("get_post_authors", { user_ids: authorIds }),
+        supabase.from("post_likes").select("post_id, user_id").in("post_id", postIds),
+        supabase.from("post_dislikes").select("post_id, user_id").in("post_id", postIds),
+        supabase
+          .from("comments")
+          .select("id, post_id, user_id, content, created_at")
+          .in("post_id", postIds)
+          .order("created_at", { ascending: true }),
+        supabase
+          .from("saved_posts")
+          .select("post_id")
+          .eq("user_id", currentUserId)
+          .in("post_id", postIds),
+        supabase.from("reposts").select("post_id, user_id").in("post_id", postIds),
+      ]);
+
+      if (authorResult.error) throw authorResult.error;
+      if (likeResult.error) throw likeResult.error;
+      if (dislikeResult.error) throw dislikeResult.error;
+      if (commentResult.error) throw commentResult.error;
+      if (savedResult.error) throw savedResult.error;
+      if (repostResult.error) throw repostResult.error;
+
+      const authors = (authorResult.data || []) as Author[];
+      const authorMap = new Map(authors.map((author) => [author.id, author]));
+
+      const likes = likeResult.data || [];
+      const dislikes = dislikeResult.data || [];
+      const commentRows = commentResult.data || [];
+      const savedRows = savedResult.data || [];
+      const repostRows = repostResult.data || [];
+
+      const commentAuthorIds = [
+        ...new Set(commentRows.map((comment) => comment.user_id)),
+      ];
+
+      let commentAuthors: Author[] = [];
+
+      if (commentAuthorIds.length > 0) {
+        const { data, error } = await supabase.rpc("get_post_authors", {
+          user_ids: commentAuthorIds,
+        });
+
+        if (error) throw error;
+        commentAuthors = (data || []) as Author[];
+      }
+
+      const commentAuthorMap = new Map(
+        commentAuthors.map((author) => [author.id, author])
+      );
+
+      const mappedComments: Comment[] = commentRows.map((comment) => {
+        const author = commentAuthorMap.get(comment.user_id);
+
+        return {
+          ...comment,
+          authorName: author?.full_name || "BharatGram Member",
+          username: author?.username || "member",
+        };
+      });
+
+      const mappedPosts: Post[] = rows.map((post) => {
+        const author = authorMap.get(post.user_id);
+        const postLikes = likes.filter((like) => like.post_id === post.id);
+        const postDislikes = dislikes.filter(
+          (item) => item.post_id === post.id
+        );
+        const postReshares = repostRows.filter(
+          (item) => item.post_id === post.id
+        );
+
+        return {
+          ...post,
+          authorName: author?.full_name || "BharatGram Member",
+          username: author?.username || "member",
+          avatarUrl: author?.avatar_url || "",
+          likes: postLikes.length,
+          dislikes: postDislikes.length,
+          reshares: postReshares.length,
+          comments: mappedComments.filter(
+            (comment) => comment.post_id === post.id
+          ),
+          liked: postLikes.some((item) => item.user_id === currentUserId),
+          disliked: postDislikes.some(
+            (item) => item.user_id === currentUserId
+          ),
+          saved: savedRows.some((item) => item.post_id === post.id),
+          reposted: postReshares.some(
+            (item) => item.user_id === currentUserId
+          ),
+          media: mediaByPost.get(post.id) || [],
+        };
+      });
+
+      const lastRow = rows[rows.length - 1];
+      lastPostCursorRef.current = {
+        created_at: lastRow.created_at,
+        id: lastRow.id,
+      };
+
+      if (append) {
+        setPosts((current) => {
+          const existingIds = new Set(current.map((post) => post.id));
+          const nextPosts = [
+            ...current,
+            ...mappedPosts.filter((post) => !existingIds.has(post.id)),
+          ];
+          loadedPostCountRef.current = nextPosts.length;
+          return nextPosts;
+        });
+      } else {
+        setPosts(mappedPosts);
+        loadedPostCountRef.current = mappedPosts.length;
+      }
+
+      const expectedCount = append ? FEED_PAGE_SIZE : requestedCount;
+      setHasMorePosts(rows.length === expectedCount);
+      setPostsLoadError("");
+    },
+    []
+  );
+
+  const loadMorePosts = useCallback(async () => {
+    if (!userId || !hasMorePosts || loadingMoreRef.current) return;
+
+    loadingMoreRef.current = true;
+    setLoadingMorePosts(true);
+    setPostsLoadError("");
+
+    try {
+      await refreshFeed(userId, { append: true });
+    } catch (error) {
+      console.error("Loading more BharatGram posts failed:", error);
+      setPostsLoadError(
+        error instanceof Error
+          ? error.message
+          : "Unable to load more posts. Please try again."
+      );
+    } finally {
+      loadingMoreRef.current = false;
+      setLoadingMorePosts(false);
     }
-
-    const commentAuthorMap = new Map(
-      commentAuthors.map((author) => [author.id, author])
-    );
-
-    const mappedComments: Comment[] = commentRows.map((comment) => {
-      const author = commentAuthorMap.get(comment.user_id);
-
-      return {
-        ...comment,
-        authorName: author?.full_name || "BharatGram Member",
-        username: author?.username || "member",
-      };
-    });
-
-    const mappedPosts: Post[] = rows.map((post) => {
-      const author = authorMap.get(post.user_id);
-      const postLikes = likes.filter((like) => like.post_id === post.id);
-      const postDislikes = dislikes.filter(
-        (item) => item.post_id === post.id
-      );
-      const postReshares = repostRows.filter(
-        (item) => item.post_id === post.id
-      );
-
-      return {
-        ...post,
-        authorName: author?.full_name || "BharatGram Member",
-        username: author?.username || "member",
-        avatarUrl: author?.avatar_url || "",
-        likes: postLikes.length,
-        dislikes: postDislikes.length,
-        reshares: postReshares.length,
-        comments: mappedComments.filter(
-          (comment) => comment.post_id === post.id
-        ),
-        liked: postLikes.some((item) => item.user_id === currentUserId),
-        disliked: postDislikes.some(
-          (item) => item.user_id === currentUserId
-        ),
-        saved: savedRows.some((item) => item.post_id === post.id),
-        reposted: postReshares.some(
-          (item) => item.user_id === currentUserId
-        ),
-        media: mediaByPost.get(post.id) || [],
-      };
-    });
-
-    setPosts(mappedPosts);
-  }, []);
+  }, [hasMorePosts, refreshFeed, userId]);
 
   const refreshStories = useCallback(async () => {
     setStoryLoading(true);
@@ -632,6 +726,34 @@ export default function FeedPage() {
       storyFiles.forEach((item) => URL.revokeObjectURL(item.previewUrl));
     };
   }, [storyFiles]);
+
+  // Automatically fetch the next page before the reader reaches the end.
+  useEffect(() => {
+    const sentinel = feedSentinelRef.current;
+
+    if (
+      !sentinel ||
+      loading ||
+      !userId ||
+      !hasMorePosts ||
+      typeof IntersectionObserver === "undefined"
+    ) {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          void loadMorePosts();
+        }
+      },
+      { rootMargin: "900px 0px", threshold: 0 }
+    );
+
+    observer.observe(sentinel);
+
+    return () => observer.disconnect();
+  }, [hasMorePosts, loadMorePosts, loading, userId]);
 
   // Open the existing Story creator.
   function openStoryComposer() {
@@ -1057,7 +1179,7 @@ export default function FeedPage() {
         if (error) throw error;
       }
 
-      await refreshFeed(userId);
+      await refreshFeed(userId, { refreshLoaded: true });
     } catch (error) {
       console.error("Like error:", error);
       showNotice("Unable to update your like. Please try again.");
@@ -1089,7 +1211,7 @@ export default function FeedPage() {
         if (error) throw error;
       }
 
-      await refreshFeed(userId);
+      await refreshFeed(userId, { refreshLoaded: true });
     } catch (error) {
       console.error("Dislike error:", error);
       showNotice("Unable to update your dislike. Please try again.");
@@ -1121,7 +1243,7 @@ export default function FeedPage() {
         if (error) throw error;
       }
 
-      await refreshFeed(userId);
+      await refreshFeed(userId, { refreshLoaded: true });
 
       showNotice(post.saved ? "Post removed from saved." : "Post saved!");
     } catch (error) {
@@ -1155,7 +1277,7 @@ export default function FeedPage() {
         if (error) throw error;
       }
 
-      await refreshFeed(userId);
+      await refreshFeed(userId, { refreshLoaded: true });
       showNotice(post.reposted ? "Reshare removed." : "Post reshared!");
     } catch (error) {
       console.error("Reshare error:", error);
@@ -1183,7 +1305,7 @@ export default function FeedPage() {
 
       setCommentText((current) => ({ ...current, [postId]: "" }));
 
-      await refreshFeed(userId);
+      await refreshFeed(userId, { refreshLoaded: true });
       showNotice("Comment published!");
     } catch (error) {
       console.error("Comment error:", error);
@@ -1608,7 +1730,7 @@ export default function FeedPage() {
               initialMode={composerMode}
               onClose={() => setComposerOpen(false)}
               onPublished={async () => {
-                await refreshFeed(userId);
+                await refreshFeed(userId, { refreshLoaded: true });
                 showNotice("Your post has been published!");
               }}
             />
@@ -1882,9 +2004,37 @@ export default function FeedPage() {
           )}
 
           {!loading && posts.length > 0 && (
-            <p className="pb-5 text-center text-xs text-slate-500">
-              You&apos;re all caught up on BharatGram. 🇮🇳
-            </p>
+            <div
+              ref={feedSentinelRef}
+              className="flex min-h-20 flex-col items-center justify-center gap-3 py-5 text-center"
+              aria-live="polite"
+            >
+              {loadingMorePosts && (
+                <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-green-200 border-t-green-700" />
+                  Loading more posts...
+                </div>
+              )}
+
+              {postsLoadError && (
+                <div className="flex flex-col items-center gap-2">
+                  <p className="text-xs text-slate-500">{postsLoadError}</p>
+                  <button
+                    onClick={() => void loadMorePosts()}
+                    disabled={loadingMorePosts}
+                    className="rounded-full bg-green-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
+                  >
+                    Try again
+                  </button>
+                </div>
+              )}
+
+              {!hasMorePosts && !loadingMorePosts && !postsLoadError && (
+                <p className="text-xs text-slate-500">
+                  You&apos;re all caught up on BharatGram. 🇮🇳
+                </p>
+              )}
+            </div>
           )}
         </section>
 
