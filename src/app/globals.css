@@ -1188,3 +1188,39 @@ button {
     display: none !important;
   }
 }
+
+
+/* Desktop feed grid correction:
+   The left navigation is fixed-position and therefore is NOT a grid column.
+   Give the feed the first real column instead of reserving a 72px phantom column. */
+@media (min-width: 1150px) {
+  .feed-redesign-grid {
+    grid-template-columns: minmax(0, 650px) !important;
+    justify-content: center !important;
+    margin-left: 72px !important;
+    margin-right: 28px !important;
+    max-width: none !important;
+    gap: 0 !important;
+  }
+  .feed-redesign-grid > section {
+    grid-column: 1 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+}
+
+@media (min-width: 1280px) {
+  .feed-redesign-grid {
+    grid-template-columns: minmax(0, 650px) minmax(240px, 290px) !important;
+    justify-content: center !important;
+    gap: clamp(24px, 2vw, 32px) !important;
+  }
+  .feed-redesign-grid > section {
+    grid-column: 1 !important;
+  }
+  .feed-redesign-grid > aside:last-child {
+    display: block !important;
+    grid-column: 2 !important;
+    width: 100% !important;
+  }
+}
