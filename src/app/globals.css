@@ -1019,3 +1019,169 @@ button {
   .feed-desktop-sidebar:hover .feed-sidebar-unread,
   .feed-desktop-sidebar:focus-within .feed-sidebar-unread { display: inline-block; }
 }
+
+
+/* BharatGram responsive navigation — exact desktop/tablet/mobile specification */
+@media (min-width: 1265px) {
+  .feed-redesign-header { display: none !important; }
+  .feed-redesign-grid {
+    display: grid !important;
+    grid-template-columns: minmax(0, 650px) minmax(240px, 290px) !important;
+    justify-content: center !important;
+    gap: 32px !important;
+    max-width: none !important;
+    margin: 0 0 0 245px !important;
+    padding: 28px 32px 48px !important;
+  }
+  .feed-redesign-grid > aside:first-child.feed-desktop-sidebar {
+    position: fixed !important;
+    inset: 0 auto 0 0 !important;
+    z-index: 60 !important;
+    display: block !important;
+    width: 245px !important;
+    padding: 18px 14px !important;
+    overflow-y: auto !important;
+    background: #fff !important;
+    border-right: 1px solid #e5e7eb !important;
+    box-shadow: none !important;
+    transition: none !important;
+  }
+  .feed-desktop-sidebar:hover,
+  .feed-desktop-sidebar:focus-within {
+    width: 245px !important;
+    box-shadow: none !important;
+  }
+  .feed-instagram-sidebar { width: 100% !important; }
+  .feed-sidebar-wordmark,
+  .feed-sidebar-label {
+    width: auto !important;
+    opacity: 1 !important;
+  }
+  .feed-sidebar-unread { display: inline-block !important; }
+  .feed-redesign-mobile-nav { display: none !important; }
+}
+
+@media (min-width: 768px) and (max-width: 1264px) {
+  .feed-redesign-header { display: none !important; }
+  .feed-redesign-grid {
+    display: grid !important;
+    grid-template-columns: minmax(0, 650px) !important;
+    justify-content: center !important;
+    gap: 0 !important;
+    max-width: none !important;
+    margin: 0 0 0 72px !important;
+    padding: 24px 24px 48px !important;
+  }
+  .feed-redesign-grid > aside:first-child.feed-desktop-sidebar {
+    position: fixed !important;
+    inset: 0 auto 0 0 !important;
+    z-index: 60 !important;
+    display: block !important;
+    width: 72px !important;
+    padding: 16px 8px !important;
+    overflow-y: auto !important;
+    background: #fff !important;
+    border-right: 1px solid #e5e7eb !important;
+    box-shadow: none !important;
+  }
+  .feed-redesign-grid > aside:last-child { display: none !important; }
+  .feed-desktop-brand {
+    justify-content: center !important;
+    padding: 8px 0 22px !important;
+  }
+  .feed-sidebar-wordmark,
+  .feed-sidebar-label {
+    display: none !important;
+  }
+  .feed-sidebar-brand,
+  .feed-sidebar-item {
+    justify-content: center !important;
+    gap: 0 !important;
+    padding: 10px 0 !important;
+  }
+  .feed-sidebar-unread { display: none !important; }
+  .feed-redesign-mobile-nav { display: none !important; }
+}
+
+@media (max-width: 767px) {
+  .feed-redesign {
+    padding-top: 60px !important;
+    padding-bottom: calc(50px + env(safe-area-inset-bottom)) !important;
+  }
+  .feed-redesign-header {
+    position: fixed !important;
+    inset: 0 0 auto 0 !important;
+    z-index: 70 !important;
+    display: block !important;
+    width: 100% !important;
+    height: 60px !important;
+    border-bottom: 1px solid #e8e8e8 !important;
+    background: rgba(255,255,255,.97) !important;
+    box-shadow: 0 2px 12px rgba(20,40,28,.05) !important;
+    backdrop-filter: blur(16px);
+  }
+  .feed-redesign-header > div {
+    height: 60px !important;
+    padding: 0 14px !important;
+  }
+  .feed-redesign-header > div > div:last-child {
+    gap: 15px !important;
+  }
+  .feed-redesign-header > div > div:last-child button {
+    display: flex !important;
+    width: 34px !important;
+    height: 34px !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  .feed-redesign-header > div > div:last-child a[aria-label="Your profile"] {
+    display: none !important;
+  }
+  .feed-redesign-grid {
+    display: block !important;
+    width: 100% !important;
+    max-width: 650px !important;
+    margin: 0 auto !important;
+    padding: 0 0 16px !important;
+  }
+  .feed-redesign-grid > aside { display: none !important; }
+  .feed-redesign-mobile-nav {
+    position: fixed !important;
+    inset: auto 0 0 0 !important;
+    z-index: 70 !important;
+    display: flex !important;
+    width: 100% !important;
+    height: calc(50px + env(safe-area-inset-bottom)) !important;
+    align-items: center !important;
+    justify-content: space-around !important;
+    gap: 0 !important;
+    padding: 0 5px env(safe-area-inset-bottom) !important;
+    border-top: 1px solid #e5e7eb !important;
+    background: rgba(255,255,255,.98) !important;
+    box-shadow: 0 -3px 14px rgba(0,0,0,.045) !important;
+    backdrop-filter: blur(16px);
+  }
+  .feed-redesign-mobile-nav button,
+  .feed-redesign-mobile-nav a {
+    display: flex !important;
+    flex: 1 1 20% !important;
+    min-width: 0 !important;
+    height: 48px !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0 !important;
+  }
+  .feed-redesign-mobile-nav span:last-child { display: none !important; }
+  .feed-redesign-mobile-nav span:first-child {
+    font-size: 25px !important;
+    line-height: 1 !important;
+  }
+  .feed-redesign-mobile-nav button:nth-child(3) span:first-child {
+    width: 30px !important;
+    height: 30px !important;
+    margin: 0 !important;
+    border-radius: 9px !important;
+    font-size: 24px !important;
+    line-height: 30px !important;
+  }
+}
