@@ -1312,6 +1312,10 @@ export default function FeedPage() {
         {/* DESKTOP SIDEBAR */}
         <aside className="hidden lg:block">
           <nav className="feed-redesign-nav sticky top-24 space-y-2 rounded-[26px] border border-white/70 bg-white/55 p-3 shadow-[0_12px_35px_rgba(30,55,40,0.06)] backdrop-blur-xl">
+            <Link href="/feed" className="feed-desktop-brand flex items-center gap-3 px-3 pb-7 pt-2">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 via-white to-green-600 text-xl font-black text-slate-800 shadow-sm">B</span>
+              <span className="text-[22px] font-black tracking-tight"><span className="text-orange-600">Bharat</span><span className="text-green-700">Gram</span></span>
+            </Link>
             {[
               ["⌂", "Home", "/feed"],
               ["⌕", "Search", "#"],
