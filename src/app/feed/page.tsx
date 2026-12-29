@@ -1308,9 +1308,9 @@ export default function FeedPage() {
         </div>
       )}
 
-      <div className="mx-auto grid max-w-7xl gap-8 px-3 py-6 sm:px-5 lg:grid-cols-[230px_minmax(0,600px)_300px] lg:px-8">
+      <div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-4 px-3 py-4 sm:px-5 min-[768px]:grid-cols-[72px_minmax(0,600px)] min-[768px]:gap-5 min-[1265px]:grid-cols-[245px_minmax(0,600px)_300px] min-[1265px]:gap-8 min-[1265px]:px-8">
         {/* DESKTOP SIDEBAR */}
-        <aside className="hidden lg:block">
+        <aside className="hidden min-[768px]:block min-w-0">
           <nav className="sticky top-24 space-y-2">
             {[
               ["⌂", "Home", "/feed"],
@@ -1335,19 +1335,19 @@ export default function FeedPage() {
                     }
                   }
                 }}
-                className={`flex items-center gap-4 rounded-xl px-4 py-3.5 text-base transition hover:bg-white/80 ${
+                className={`flex items-center justify-center gap-4 rounded-xl px-2 py-3.5 text-base transition hover:bg-white/80 min-[1265px]:justify-start min-[1265px]:px-4 ${
                   label === "Home"
                     ? "bg-white/80 font-bold text-green-800 shadow-sm"
                     : "font-medium text-slate-700"
                 }`}
               >
-                <span className="w-7 text-center text-2xl">{icon}</span>
-                {label}
+                <span className="w-7 shrink-0 text-center text-2xl">{icon}</span>
+                <span className="hidden min-[1265px]:inline">{label}</span>
               </a>
             ))}
           </nav>
 
-          <div className="mt-12 px-4 text-xs leading-6 text-slate-500">
+          <div className="mt-12 hidden px-4 text-xs leading-6 text-slate-500 min-[1265px]:block">
             About · Help · Privacy · Terms
             <br />
             © 2026 BharatGram
@@ -1549,53 +1549,6 @@ export default function FeedPage() {
               </div>
             </div>
           )}
-
-          {/* POST COMPOSER SHORTCUTS */}
-          <div className="rounded-2xl border border-white/70 bg-white/80 p-4 shadow-sm backdrop-blur">
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-orange-400 via-white to-green-600 text-sm font-black">
-                {userAvatar ? (
-                  <img
-                    src={userAvatar}
-                    alt=""
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  initials(userName)
-                )}
-              </div>
-
-              <button
-                onClick={() => setCreateMenuOpen(true)}
-                className="flex-1 rounded-full bg-slate-100 px-5 py-3 text-left text-sm text-slate-500 transition hover:bg-slate-200"
-              >
-                Share photos, videos or a carousel with India...
-              </button>
-            </div>
-
-            <div className="mt-4 grid grid-cols-3 border-t border-slate-100 pt-3 text-sm font-semibold text-slate-600">
-              <button
-                onClick={() => openPostComposer("photo")}
-                className="rounded-lg py-2 hover:bg-orange-50"
-              >
-                📷 Photo
-              </button>
-
-              <button
-                onClick={() => openPostComposer("carousel")}
-                className="rounded-lg py-2 hover:bg-blue-50"
-              >
-                ▦ Carousel
-              </button>
-
-              <button
-                onClick={() => openPostComposer("video")}
-                className="rounded-lg py-2 hover:bg-green-50"
-              >
-                🎬 Video
-              </button>
-            </div>
-          </div>
 
           {/* POST COMPOSER */}
           {composerOpen && userId && (
@@ -1879,7 +1832,7 @@ export default function FeedPage() {
         </section>
 
         {/* RIGHT SIDEBAR */}
-        <aside className="hidden lg:block">
+        <aside className="hidden min-[1265px]:block">
           <div className="sticky top-24 space-y-6">
             <div className="flex items-center gap-3 rounded-2xl border border-white/70 bg-white/75 p-4 shadow-sm">
               <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-orange-400 via-white to-green-600 text-sm font-black">
