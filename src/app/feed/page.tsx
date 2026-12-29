@@ -741,13 +741,19 @@ export default function FeedPage() {
       return;
     }
 
+    const isMobileFeed = window.matchMedia("(max-width: 767px)").matches;
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
           void loadMorePosts();
         }
       },
-      { rootMargin: "900px 0px", threshold: 0 }
+      {
+        // Start fetching earlier on phones so the next post is ready before
+        // the reader reaches the bottom of the current content.
+        rootMargin: isMobileFeed ? "1200px 0px" : "900px 0px",
+        threshold: 0,
+      }
     );
 
     observer.observe(sentinel);
@@ -2010,10 +2016,30 @@ export default function FeedPage() {
               aria-live="polite"
             >
               {loadingMorePosts && (
-                <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
-                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-green-200 border-t-green-700" />
-                  Loading more posts...
-                </div>
+                <>
+                  <div className="hidden items-center gap-2 text-xs font-medium text-slate-500 sm:flex">
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-green-200 border-t-green-700" />
+                    Loading more posts...
+                  </div>
+                  <div
+                    className="w-full max-w-[470px] rounded-2xl border border-white/80 bg-white/85 p-4 text-left shadow-sm backdrop-blur-sm sm:hidden"
+                    aria-label="Loading more posts"
+                    role="status"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="h-10 w-10 animate-pulse rounded-full bg-slate-200" />
+                      <span className="flex-1 space-y-2">
+                        <span className="block h-3 w-2/5 animate-pulse rounded-full bg-slate-200" />
+                        <span className="block h-2.5 w-1/4 animate-pulse rounded-full bg-slate-100" />
+                      </span>
+                    </div>
+                    <div className="mt-4 aspect-[4/5] w-full animate-pulse rounded-xl bg-slate-100" />
+                    <div className="mt-4 flex gap-3">
+                      <span className="h-3 w-12 animate-pulse rounded-full bg-slate-200" />
+                      <span className="h-3 w-14 animate-pulse rounded-full bg-slate-100" />
+                    </div>
+                  </div>
+                </>
               )}
 
               {postsLoadError && (
