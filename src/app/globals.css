@@ -91,3 +91,98 @@ button {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* Feed refresh — clear Instagram-inspired structure with BharatGram identity */
+.feed-redesign {
+  color: #172033;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255,255,255,.96) 0%, rgba(255,255,255,.62) 34%, transparent 66%),
+    linear-gradient(180deg, rgba(255,248,240,.72) 0%, rgba(255,255,255,.82) 42%, rgba(238,248,240,.78) 100%);
+}
+.feed-redesign-header {
+  background: rgba(255,255,255,.91) !important;
+  border-bottom: 1px solid rgba(20,65,42,.10) !important;
+  box-shadow: 0 5px 24px rgba(20,45,30,.07) !important;
+  backdrop-filter: blur(22px);
+}
+.feed-redesign-header a:first-child {
+  letter-spacing: -.055em;
+  font-size: 1.8rem;
+}
+.feed-redesign-grid { align-items: start; }
+.feed-redesign-nav {
+  background: rgba(255,255,255,.88) !important;
+  border: 1px solid rgba(255,255,255,.95) !important;
+  border-radius: 24px !important;
+  padding: 14px !important;
+  box-shadow: 0 12px 38px rgba(26,55,38,.08) !important;
+}
+.feed-redesign-nav a {
+  min-height: 52px;
+  border-radius: 15px !important;
+  font-size: 15px !important;
+}
+.feed-redesign-nav a:first-child {
+  background: linear-gradient(100deg, rgba(255,239,224,.95), rgba(232,247,237,.95)) !important;
+  box-shadow: inset 3px 0 #138447 !important;
+}
+.feed-redesign-stories,
+.feed-redesign-composer,
+.feed-redesign-sidecard {
+  background: rgba(255,255,255,.94) !important;
+  border: 1px solid rgba(255,255,255,.98) !important;
+  border-radius: 24px !important;
+  box-shadow: 0 10px 34px rgba(25,55,38,.075) !important;
+}
+.feed-redesign-stories { padding: 20px !important; }
+.feed-redesign-stories h2 {
+  font-size: 1.05rem;
+  letter-spacing: -.02em;
+}
+.feed-redesign-stories button > span:first-child {
+  transition: transform .2s ease, filter .2s ease;
+}
+.feed-redesign-stories button:hover > span:first-child {
+  transform: translateY(-3px);
+  filter: saturate(1.12);
+}
+.feed-redesign-composer { padding: 20px !important; }
+.feed-redesign-composer button:first-of-type {
+  background: #f3f5f4 !important;
+  border: 1px solid #e9eeeb;
+  min-height: 48px;
+}
+.feed-redesign-post {
+  background: #fff !important;
+  border: 1px solid rgba(22,63,41,.09) !important;
+  border-radius: 22px !important;
+  box-shadow: 0 8px 28px rgba(22,45,31,.075) !important;
+  overflow: hidden;
+}
+.feed-redesign-post > div:first-child { padding: 18px 20px !important; }
+.feed-redesign-post img,
+.feed-redesign-post video { background: #f3f4f3; }
+.feed-redesign-post > p { padding-left: 20px; padding-right: 20px; }
+.feed-redesign-sidecard { padding: 18px !important; }
+.feed-redesign-mobile-nav {
+  background: rgba(255,255,255,.96) !important;
+  border-top: 1px solid rgba(20,65,42,.12) !important;
+  box-shadow: 0 -8px 30px rgba(20,45,30,.10) !important;
+}
+@media (min-width: 1024px) {
+  .feed-redesign-grid { padding-top: 30px; }
+  .feed-redesign-grid > aside:first-child { padding-top: 2px; }
+  .feed-redesign-grid > section { gap: 22px; }
+  .feed-redesign-grid > aside:last-child { padding-top: 2px; }
+}
+@media (max-width: 1023px) {
+  .feed-redesign-grid { max-width: 760px; }
+}
+@media (max-width: 640px) {
+  .feed-redesign-grid { padding: 12px 10px 28px; gap: 14px; }
+  .feed-redesign-stories,
+  .feed-redesign-composer { border-radius: 19px !important; padding: 15px !important; }
+  .feed-redesign-post { border-radius: 18px !important; }
+  .feed-redesign-post > div:first-child { padding: 14px !important; }
+}
