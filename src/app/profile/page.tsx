@@ -714,7 +714,7 @@ export default function ProfilePage() {
         username: profile.username,
         avatarUrl: profile.avatar_url,
         viewCount: selectedPost.viewCount,
-        postNumber: selectedPostIndex + 1,
+        postNumber: (selectedPostIndex ?? 0) + 1,
         totalPosts: posts.length,
       }
     : null;
