@@ -1021,45 +1021,7 @@ button {
 }
 
 
-/* BharatGram responsive navigation — exact desktop/tablet/mobile specification */
-@media (min-width: 1265px) {
-  .feed-redesign-header { display: none !important; }
-  .feed-redesign-grid {
-    display: grid !important;
-    grid-template-columns: minmax(0, 650px) minmax(240px, 290px) !important;
-    justify-content: center !important;
-    gap: 32px !important;
-    max-width: none !important;
-    margin: 0 0 0 245px !important;
-    padding: 28px 32px 48px !important;
-  }
-  .feed-redesign-grid > aside:first-child.feed-desktop-sidebar {
-    position: fixed !important;
-    inset: 0 auto 0 0 !important;
-    z-index: 60 !important;
-    display: block !important;
-    width: 245px !important;
-    padding: 18px 14px !important;
-    overflow-y: auto !important;
-    background: #fff !important;
-    border-right: 1px solid #e5e7eb !important;
-    box-shadow: none !important;
-    transition: none !important;
-  }
-  .feed-desktop-sidebar:hover,
-  .feed-desktop-sidebar:focus-within {
-    width: 245px !important;
-    box-shadow: none !important;
-  }
-  .feed-instagram-sidebar { width: 100% !important; }
-  .feed-sidebar-wordmark,
-  .feed-sidebar-label {
-    width: auto !important;
-    opacity: 1 !important;
-  }
-  .feed-sidebar-unread { display: inline-block !important; }
-  .feed-redesign-mobile-nav { display: none !important; }
-}
+/* Keep the earlier Instagram-style desktop hover sidebar (72px collapsed, 245px expanded). */
 
 @media (min-width: 768px) and (max-width: 1264px) {
   .feed-redesign-header { display: none !important; }
