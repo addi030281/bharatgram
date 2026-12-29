@@ -1247,9 +1247,9 @@ export default function FeedPage() {
       : 1;
 
   return (
-    <main className="min-h-screen bg-transparent pb-24 text-slate-900 lg:pb-8">
-      <header className="sticky top-0 z-40 border-b border-white/70 bg-white/75 shadow-[0_4px_24px_rgba(25,45,35,0.06)] backdrop-blur-2xl">
-        <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-4 lg:px-8">
+    <main className="feed-redesign min-h-screen bg-transparent pb-24 text-slate-900 lg:pb-8">
+      <header className="feed-redesign-header sticky top-0 z-40 border-b border-white/70 bg-white/75 shadow-[0_4px_24px_rgba(25,45,35,0.06)] backdrop-blur-2xl">
+        <div className="mx-auto flex h-[76px] max-w-[1440px] items-center justify-between px-4 lg:px-8">
           <Link href="/feed" className="text-[25px] font-black tracking-tight drop-shadow-sm">
             <span className="text-orange-600">Bharat</span>
             <span className="text-green-700">Gram</span>
@@ -1308,10 +1308,10 @@ export default function FeedPage() {
         </div>
       )}
 
-      <div className="mx-auto grid max-w-7xl gap-6 px-3 py-5 sm:px-5 lg:grid-cols-[230px_minmax(0,620px)_280px] lg:gap-7 lg:px-8">
+      <div className="feed-redesign-grid mx-auto grid max-w-[1440px] gap-6 px-3 py-5 sm:px-5 lg:grid-cols-[245px_minmax(0,650px)_290px] lg:gap-8 lg:px-8 lg:py-8">
         {/* DESKTOP SIDEBAR */}
         <aside className="hidden lg:block">
-          <nav className="sticky top-24 space-y-2 rounded-[26px] border border-white/70 bg-white/55 p-3 shadow-[0_12px_35px_rgba(30,55,40,0.06)] backdrop-blur-xl">
+          <nav className="feed-redesign-nav sticky top-24 space-y-2 rounded-[26px] border border-white/70 bg-white/55 p-3 shadow-[0_12px_35px_rgba(30,55,40,0.06)] backdrop-blur-xl">
             {[
               ["⌂", "Home", "/feed"],
               ["⌕", "Search", "#"],
@@ -1359,7 +1359,7 @@ export default function FeedPage() {
         {/* MAIN FEED */}
         <section className="min-w-0 space-y-5">
           {/* STORIES */}
-          <div className="rounded-[26px] border border-white/80 bg-white/75 p-4 shadow-[0_12px_36px_rgba(35,55,40,0.07)] backdrop-blur-xl sm:p-5">
+          <div className="feed-redesign-stories rounded-[26px] border border-white/80 bg-white/75 p-4 shadow-[0_12px_36px_rgba(35,55,40,0.07)] backdrop-blur-xl sm:p-5">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="font-bold text-slate-800">Stories</h2>
 
@@ -1551,7 +1551,7 @@ export default function FeedPage() {
           )}
 
           {/* POST COMPOSER SHORTCUTS */}
-          <div className="rounded-[26px] border border-white/80 bg-white/75 p-4 shadow-[0_12px_36px_rgba(35,55,40,0.07)] backdrop-blur-xl sm:p-5">
+          <div className="feed-redesign-composer rounded-[26px] border border-white/80 bg-white/75 p-4 shadow-[0_12px_36px_rgba(35,55,40,0.07)] backdrop-blur-xl sm:p-5">
             <div className="flex items-center gap-3">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-orange-400 via-white to-green-600 text-sm font-black">
                 {userAvatar ? (
@@ -1644,7 +1644,7 @@ export default function FeedPage() {
               <article
                 key={post.id}
                 id={`post-${post.id}`}
-                className="overflow-hidden rounded-[26px] border border-white/85 bg-white/90 shadow-[0_16px_42px_rgba(35,55,40,0.09)] backdrop-blur-xl transition-shadow hover:shadow-[0_20px_50px_rgba(35,55,40,0.12)]"
+                className="feed-redesign-post overflow-hidden rounded-[26px] border border-white/85 bg-white/90 shadow-[0_16px_42px_rgba(35,55,40,0.09)] backdrop-blur-xl transition-shadow hover:shadow-[0_20px_50px_rgba(35,55,40,0.12)]"
               >
                 <div className="flex items-center justify-between p-4 sm:px-5 sm:py-5">
                   <div className="flex min-w-0 items-center gap-3">
@@ -1881,7 +1881,7 @@ export default function FeedPage() {
         {/* RIGHT SIDEBAR */}
         <aside className="hidden lg:block">
           <div className="sticky top-24 space-y-5">
-            <div className="flex items-center gap-3 rounded-[24px] border border-white/80 bg-white/70 p-4 shadow-[0_12px_32px_rgba(35,55,40,0.07)] backdrop-blur-xl">
+            <div className="feed-redesign-sidecard flex items-center gap-3 rounded-[24px] border border-white/80 bg-white/70 p-4 shadow-[0_12px_32px_rgba(35,55,40,0.07)] backdrop-blur-xl">
               <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-orange-400 via-white to-green-600 text-sm font-black">
                 {userAvatar ? (
                   <img
@@ -1909,7 +1909,7 @@ export default function FeedPage() {
               </Link>
             </div>
 
-            <div className="rounded-[24px] border border-white/80 bg-white/70 p-5 shadow-[0_12px_32px_rgba(35,55,40,0.07)] backdrop-blur-xl">
+            <div className="feed-redesign-sidecard rounded-[24px] border border-white/80 bg-white/70 p-5 shadow-[0_12px_32px_rgba(35,55,40,0.07)] backdrop-blur-xl">
               <h3 className="mb-4 text-sm font-bold text-slate-700">
                 Welcome to BharatGram
               </h3>
@@ -1934,7 +1934,7 @@ export default function FeedPage() {
       </div>
 
       {/* MOBILE NAVIGATION */}
-      <nav className="fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t border-white/80 bg-white/90 px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 shadow-[0_-8px_30px_rgba(20,45,30,0.10)] backdrop-blur-2xl lg:hidden">
+      <nav className="feed-redesign-mobile-nav fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t border-white/80 bg-white/90 px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 shadow-[0_-8px_30px_rgba(20,45,30,0.10)] backdrop-blur-2xl lg:hidden">
         <button
           onClick={() =>
             window.scrollTo({ top: 0, behavior: "smooth" })
