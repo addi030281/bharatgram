@@ -1147,3 +1147,44 @@ button {
     line-height: 30px !important;
   }
 }
+
+
+/* Desktop feed grid correction:
+   the navigation rail is fixed-position and is not a grid column.
+   Keep the feed and right panel in the only two in-flow columns. */
+@media (min-width: 1150px) {
+  .feed-redesign-grid {
+    box-sizing: border-box !important;
+    grid-template-columns: minmax(0, 650px) minmax(240px, 290px) !important;
+    margin-left: 72px !important;
+    margin-right: 28px !important;
+    padding-left: 173px !important;
+    max-width: none !important;
+    justify-content: center !important;
+    align-items: start !important;
+  }
+
+  .feed-redesign-grid > section {
+    grid-column: 1;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .feed-redesign-grid > aside:last-child {
+    grid-column: 2;
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+/* Medium laptop widths: one centred feed column; no right panel. */
+@media (min-width: 1150px) and (max-width: 1279px) {
+  .feed-redesign-grid {
+    grid-template-columns: minmax(0, 650px) !important;
+    gap: 0 !important;
+  }
+
+  .feed-redesign-grid > aside:last-child {
+    display: none !important;
+  }
+}
