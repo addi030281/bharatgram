@@ -1725,7 +1725,7 @@ export default function FeedPage() {
                   </p>
                 )}
 
-                <div className="flex items-center justify-between px-4 py-3 text-xs text-slate-500 sm:px-5 sm:text-sm">
+                <div className="feed-redesign-post-stats flex items-center justify-between px-4 py-3 text-xs text-slate-500 sm:px-5 sm:text-sm">
                   <span>
                     ❤️ {post.likes} likes
                     <span className="ml-3">👎 {post.dislikes} dislikes</span>
@@ -1746,62 +1746,68 @@ export default function FeedPage() {
                   </button>
                 </div>
 
-                <div className="mx-5 border-t border-slate-100/90" />
+                <div className="feed-redesign-post-divider mx-5 border-t border-slate-100/90" />
 
-                <div className="grid grid-cols-5 gap-0.5 px-1 py-2 sm:px-2">
+                <div className="feed-redesign-post-actions grid grid-cols-5 gap-0.5 px-1 py-2 sm:px-2">
                   <button
                     disabled={busyPost === post.id}
                     onClick={() => toggleLike(post)}
                     aria-pressed={post.liked}
-                    className={`rounded-lg py-3 text-[11px] font-semibold transition hover:bg-slate-50 sm:text-sm ${
+                    aria-label={post.liked ? "Unlike post" : "Like post"}
+                    className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg py-2 text-[11px] font-semibold transition hover:bg-slate-50 sm:text-sm ${
                       post.liked ? "text-red-600" : "text-slate-600"
                     }`}
                   >
-                    {post.liked ? "❤️ Liked" : "♡ Like"}
+                    <span className="text-[20px] leading-6">{post.liked ? "❤️" : "♡"}</span>
+                    <span className="text-[10px] leading-3 sm:text-xs">{post.liked ? "Liked" : "Like"}</span>
                   </button>
 
                   <button
                     disabled={busyPost === post.id}
                     onClick={() => toggleDislike(post)}
                     aria-pressed={post.disliked}
-                    className={`rounded-lg py-3 text-[11px] font-semibold transition hover:bg-slate-50 sm:text-sm ${
+                    aria-label={post.disliked ? "Remove dislike" : "Dislike post"}
+                    className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg py-2 text-[11px] font-semibold transition hover:bg-slate-50 sm:text-sm ${
                       post.disliked ? "text-orange-700" : "text-slate-600"
                     }`}
                   >
-                    {post.disliked ? "👎 Disliked" : "👎 Dislike"}
+                    <span className="text-[19px] leading-6">👎</span>
+                    <span className="text-[10px] leading-3 sm:text-xs">{post.disliked ? "Disliked" : "Dislike"}</span>
                   </button>
 
                   <button
                     onClick={() => toggleComments(post.id)}
-                    className="rounded-lg py-3 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50 sm:text-sm"
+                    aria-label="Comment on post"
+                    className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg py-2 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50 sm:text-sm"
                   >
-                    💬 Comment
+                    <span className="text-[19px] leading-6">💬</span>
+                    <span className="text-[10px] leading-3 sm:text-xs">Comment</span>
                   </button>
 
                   <button
                     disabled={busyPost === post.id}
                     onClick={() => toggleReshare(post)}
                     aria-pressed={post.reposted}
-                    className={`rounded-lg py-3 text-[11px] font-semibold transition hover:bg-slate-50 sm:text-sm ${
+                    aria-label={post.reposted ? "Remove repost" : "Repost"}
+                    className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg py-2 text-[11px] font-semibold transition hover:bg-slate-50 sm:text-sm ${
                       post.reposted ? "text-blue-700" : "text-blue-600"
                     }`}
                   >
-                    🔁 {post.reshares}
-                    <span className="hidden sm:inline">
-                      {post.reposted ? " Reshared" : " Reshare"}
-                    </span>
-                    <span className="sm:hidden"> Repost</span>
+                    <span className="text-[19px] leading-6">🔁</span>
+                    <span className="text-[10px] leading-3 sm:text-xs">{post.reposted ? "Shared" : "Repost"} · {post.reshares}</span>
                   </button>
 
                   <button
                     onClick={() => sharePost(post.id)}
-                    className="rounded-lg py-3 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50 sm:text-sm"
+                    aria-label="Share post"
+                    className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg py-2 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50 sm:text-sm"
                   >
-                    ↗ Share
+                    <span className="text-[19px] leading-6">↗</span>
+                    <span className="text-[10px] leading-3 sm:text-xs">Share</span>
                   </button>
                 </div>
 
-                <div className="flex justify-end px-4 pb-3">
+                <div className="feed-redesign-post-save flex justify-end px-4 pb-3">
                   <button
                     disabled={busyPost === post.id}
                     onClick={() => toggleSave(post)}
