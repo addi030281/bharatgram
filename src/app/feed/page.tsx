@@ -1247,7 +1247,7 @@ export default function FeedPage() {
       : 1;
 
   return (
-    <main className="min-h-screen bg-transparent pb-20 text-slate-900 lg:pb-8">
+    <main className="feed-redesign min-h-screen bg-transparent pb-20 text-slate-900 lg:pb-8">
       <header className="sticky top-0 z-40 border-b border-white/60 bg-white/85 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 lg:px-8">
           <Link href="/feed" className="text-2xl font-black tracking-tight">
@@ -1308,52 +1308,64 @@ export default function FeedPage() {
         </div>
       )}
 
-      <div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-4 px-3 py-4 sm:px-5 min-[768px]:grid-cols-[72px_minmax(0,600px)] min-[768px]:gap-5 min-[1265px]:grid-cols-[245px_minmax(0,600px)_300px] min-[1265px]:gap-8 min-[1265px]:px-8">
+      <div className="feed-redesign-grid">
         {/* DESKTOP SIDEBAR */}
-        <aside className="hidden min-[768px]:block min-w-0">
-          <nav className="sticky top-24 space-y-2">
-            {[
-              ["⌂", "Home", "/feed"],
-              ["⌕", "Search", "#"],
-              ["▣", "Reels", "#"],
-              ["✉", "Messages", "#"],
-              ["♡", "Notifications", "#"],
-              ["＋", "Create", "#"],
-              ["♙", "Profile", "/profile"],
-            ].map(([icon, label, href]) => (
-              <a
-                key={label}
-                href={href}
-                onClick={(event) => {
-                  if (href === "#") {
-                    event.preventDefault();
+        <aside className="feed-desktop-sidebar hidden lg:block">
+          <nav className="feed-redesign-nav feed-instagram-sidebar" aria-label="Main navigation">
+            <Link href="/feed" className="feed-desktop-brand feed-sidebar-brand" aria-label="BharatGram home">
+              <span className="feed-sidebar-logo">B</span>
+              <span className="feed-sidebar-wordmark"><span className="text-orange-600">Bharat</span><span className="text-green-700">Gram</span></span>
+            </Link>
 
-                    if (label === "Create") {
-                      setCreateMenuOpen(true);
-                    } else {
-                      showNotice(`${label} is coming soon.`);
+            <div className="feed-sidebar-primary">
+              {[
+                ["⌂", "Home", "/feed"],
+                ["⌕", "Search", "#"],
+                ["▣", "Reels", "#"],
+                ["✉", "Messages", "#"],
+                ["♡", "Notifications", "#"],
+                ["＋", "Create", "#"],
+                ["♙", "Profile", "/profile"],
+              ].map(([icon, label, href]) => (
+                <a
+                  key={label}
+                  href={href}
+                  onClick={(event) => {
+                    if (href === "#") {
+                      event.preventDefault();
+                      if (label === "Create") setCreateMenuOpen(true);
+                      else showNotice(`${label} is coming soon.`);
                     }
-                  }
-                }}
-                className={`flex items-center justify-center gap-4 rounded-xl px-2 py-3.5 text-base transition hover:bg-white/80 min-[1265px]:justify-start min-[1265px]:px-4 ${
-                  label === "Home"
-                    ? "bg-white/80 font-bold text-green-800 shadow-sm"
-                    : "font-medium text-slate-700"
-                }`}
-              >
-                <span className="w-7 shrink-0 text-center text-2xl">{icon}</span>
-                <span className="hidden min-[1265px]:inline">{label}</span>
-              </a>
-            ))}
-          </nav>
+                  }}
+                  className={`feed-sidebar-item ${label === "Home" ? "is-active" : ""}`}
+                  aria-label={label}
+                >
+                  <span className="feed-sidebar-icon">{icon}</span>
+                  <span className="feed-sidebar-label">{label}</span>
+                  {label === "Messages" && <span className="feed-sidebar-unread" aria-label="Unread messages" />}
+                </a>
+              ))}
+            </div>
 
-          <div className="mt-12 hidden px-4 text-xs leading-6 text-slate-500 min-[1265px]:block">
-            About · Help · Privacy · Terms
-            <br />
-            © 2026 BharatGram
-            <br />
-            Create | Share | Connect | Earn
-          </div>
+            <div className="feed-sidebar-secondary">
+              <button type="button" className="feed-sidebar-item" onClick={() => showNotice("Professional Dashboard is coming soon.")}>
+                <span className="feed-sidebar-icon">▤</span><span className="feed-sidebar-label">Professional dashboard</span>
+              </button>
+              <button type="button" className="feed-sidebar-item" onClick={() => showNotice("Settings are coming soon.")}>
+                <span className="feed-sidebar-icon">⚙</span><span className="feed-sidebar-label">Settings</span>
+              </button>
+              <details className="feed-sidebar-more">
+                <summary className="feed-sidebar-item">
+                  <span className="feed-sidebar-icon">☰</span><span className="feed-sidebar-label">More</span>
+                </summary>
+                <div className="feed-sidebar-more-menu">
+                  <button type="button" onClick={() => showNotice("Settings are coming soon.")}>Settings</button>
+                  <button type="button" onClick={() => showNotice("About BharatGram")}>About BharatGram</button>
+                  <button type="button" onClick={() => showNotice("Help is coming soon.")}>Help</button>
+                </div>
+              </details>
+            </div>
+          </nav>
         </aside>
 
         {/* MAIN FEED */}
@@ -1887,7 +1899,7 @@ export default function FeedPage() {
       </div>
 
       {/* MOBILE NAVIGATION */}
-      <nav className="fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t border-white/70 bg-white/95 px-1 py-2 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] backdrop-blur-xl lg:hidden">
+      <nav className="feed-redesign-mobile-nav fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t border-white/70 bg-white/95 px-1 py-2 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] backdrop-blur-xl lg:hidden">
         <button
           onClick={() =>
             window.scrollTo({ top: 0, behavior: "smooth" })
