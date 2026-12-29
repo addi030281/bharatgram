@@ -889,13 +889,13 @@ button {
 
 /* Desktop Instagram-style icon rail: labels appear only while hovering/focusing.
    Scoped to wide desktop so tablet and mobile layouts remain untouched. */
-@media (min-width: 1280px) {
+@media (min-width: 1150px) {
   .feed-redesign-grid {
-    grid-template-columns: 72px minmax(0, 650px) 290px !important;
+    grid-template-columns: 72px minmax(0, 650px) minmax(240px, 290px) !important;
     margin-left: 72px !important;
     margin-right: 28px !important;
     max-width: none !important;
-    gap: 32px !important;
+    gap: clamp(20px, 2vw, 32px) !important;
   }
   .feed-redesign-grid > aside:first-child.feed-desktop-sidebar {
     position: fixed;
