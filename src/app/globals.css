@@ -1023,7 +1023,7 @@ button {
 
 /* Keep the earlier Instagram-style desktop hover sidebar (72px collapsed, 245px expanded). */
 
-@media (min-width: 768px) and (max-width: 1264px) {
+@media (min-width: 768px) and (max-width: 1149px) {
   .feed-redesign-header { display: none !important; }
   .feed-redesign-grid {
     display: grid !important;
