@@ -581,3 +581,255 @@ button {
     font-weight: 700 !important;
   }
 }
+
+
+/* BharatGram mobile feed refinement — mobile-only; desktop and tablet remain unchanged */
+@media (max-width: 767px) {
+  .feed-redesign {
+    background:
+      linear-gradient(180deg, rgba(255, 239, 224, .42) 0, #fff 112px),
+      #fff;
+    padding-bottom: calc(76px + env(safe-area-inset-bottom)) !important;
+  }
+
+  .feed-redesign-header {
+    position: sticky;
+    top: 0;
+    z-index: 45;
+    height: 58px;
+    background: rgba(255,255,255,.96) !important;
+    border-bottom: 1px solid #eee !important;
+    box-shadow: 0 2px 12px rgba(20,40,28,.045) !important;
+  }
+  .feed-redesign-header > div {
+    height: 58px;
+    padding: 0 16px;
+  }
+  .feed-redesign-header a:first-child {
+    font-size: 25px;
+    letter-spacing: -.065em;
+    line-height: 1;
+  }
+  .feed-redesign-header > div > div:last-child {
+    gap: 16px;
+  }
+  .feed-redesign-header > div > div:last-child button {
+    display: flex;
+    width: 34px;
+    height: 34px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    font-size: 22px;
+  }
+  .feed-redesign-header > div > div:last-child button:active {
+    background: #f3f4f3;
+  }
+
+  .feed-redesign-grid {
+    max-width: 100%;
+    padding: 0 0 18px;
+  }
+  .feed-redesign-grid > section {
+    gap: 0;
+  }
+
+  /* Stories become a compact, swipeable first-class strip */
+  .feed-redesign-stories {
+    padding: 13px 12px 12px !important;
+    border: 0 !important;
+    border-bottom: 1px solid #f0f0f0 !important;
+    background: #fff !important;
+  }
+  .feed-redesign-stories > div:first-child {
+    display: flex !important;
+    margin: 0 0 10px !important;
+    padding: 0 2px;
+  }
+  .feed-redesign-stories h2 {
+    display: block !important;
+    color: #262626;
+    font-size: 13px;
+    font-weight: 750;
+  }
+  .feed-redesign-stories > div:first-child button {
+    display: block !important;
+    font-size: 11px;
+  }
+  .feed-redesign-stories > div:last-of-type {
+    display: flex;
+    gap: 14px;
+    margin: 0;
+    padding: 0 1px 2px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .feed-redesign-stories > div:last-of-type::-webkit-scrollbar {
+    display: none;
+  }
+  .feed-redesign-stories button {
+    width: 68px;
+    min-width: 68px;
+    gap: 5px;
+  }
+  .feed-redesign-stories button > span:first-child {
+    width: 62px;
+    height: 62px;
+    padding: 3px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.08);
+  }
+  .feed-redesign-stories button > span:last-child {
+    max-width: 68px;
+    color: #363636;
+    font-size: 10px;
+    line-height: 1.25;
+  }
+
+  /* A real quick-create strip stays visible on phones */
+  .feed-redesign-composer {
+    display: block;
+    margin: 0;
+    padding: 13px 14px 10px !important;
+    border: 0 !important;
+    border-bottom: 7px solid #f7f7f7 !important;
+    border-radius: 0 !important;
+    background: #fff !important;
+  }
+  .feed-redesign-composer > div:first-child {
+    gap: 10px;
+  }
+  .feed-redesign-composer > div:first-child > div:first-child {
+    width: 40px;
+    height: 40px;
+  }
+  .feed-redesign-composer button:first-of-type {
+    min-height: 42px;
+    padding: 0 15px;
+    border: 1px solid #e7e7e7;
+    background: #f7f7f7 !important;
+    color: #777;
+    font-size: 12px;
+  }
+  .feed-redesign-composer > div:last-child {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 10px;
+    padding: 9px 0 0;
+    border-top: 1px solid #f1f1f1;
+    font-size: 12px;
+  }
+  .feed-redesign-composer > div:last-child button {
+    min-height: 34px;
+    border-radius: 8px;
+    font-size: 12px;
+  }
+
+  /* Posts use full-width media without cropping portrait or landscape uploads */
+  .feed-redesign-post {
+    margin: 0;
+    overflow: hidden !important;
+    border: 0 !important;
+    border-bottom: 8px solid #f5f5f5 !important;
+    border-radius: 0 !important;
+    background: #fff !important;
+    box-shadow: none !important;
+  }
+  .feed-redesign-post > div:first-child {
+    min-height: 60px;
+    padding: 10px 13px !important;
+  }
+  .feed-redesign-post > div:first-child > div:first-child > div:first-child {
+    width: 42px;
+    height: 42px;
+  }
+  .feed-redesign-post > div:first-child p:first-child {
+    color: #202020;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .feed-redesign-post > div:first-child p:nth-child(2) {
+    color: #777;
+    font-size: 11px;
+  }
+  .feed-redesign-post > div:first-child p:nth-child(3) {
+    color: #999;
+    font-size: 10px;
+  }
+  .feed-redesign-post > div:nth-child(2) {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    overflow-x: auto;
+    border: 0;
+    border-radius: 0;
+    background: #f5f5f5;
+    scrollbar-width: none;
+  }
+  .feed-redesign-post > div:nth-child(2)::-webkit-scrollbar {
+    display: none;
+  }
+  .feed-redesign-post > div:nth-child(2) > div {
+    min-width: 100%;
+  }
+  .feed-redesign-post > div:nth-child(2) img,
+  .feed-redesign-post > div:nth-child(2) video {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: min(72svh, 680px);
+    object-fit: contain !important;
+    background: #f5f5f5;
+  }
+  .feed-redesign-post > p {
+    padding: 2px 14px 10px !important;
+    font-size: 13px;
+    line-height: 1.55;
+  }
+  .feed-redesign-post > div:nth-last-child(4) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px 8px !important;
+    font-size: 11px;
+  }
+  .feed-redesign-post > div:nth-last-child(3) {
+    margin: 0 14px;
+    border-color: #f0f0f0;
+  }
+  .feed-redesign-post > div:nth-last-child(2) {
+    padding: 5px 8px 9px !important;
+  }
+
+  /* Bottom tabs respect iPhone/Android safe areas and remain easy to tap */
+  .feed-redesign-mobile-nav {
+    height: calc(62px + env(safe-area-inset-bottom));
+    align-items: flex-start;
+    justify-content: space-around;
+    padding: 5px 5px env(safe-area-inset-bottom);
+    background: rgba(255,255,255,.97) !important;
+    border-top: 1px solid #e9e9e9 !important;
+    box-shadow: 0 -4px 18px rgba(0,0,0,.055) !important;
+    backdrop-filter: blur(18px);
+  }
+  .feed-redesign-mobile-nav button,
+  .feed-redesign-mobile-nav a {
+    min-height: 48px;
+    justify-content: center;
+    padding: 2px 0 !important;
+  }
+  .feed-redesign-mobile-nav span:first-child {
+    font-size: 24px;
+    line-height: 34px;
+  }
+  .feed-redesign-mobile-nav button:nth-child(3) span:first-child {
+    width: 32px;
+    height: 32px;
+    margin-top: 0;
+    border: 1px solid rgba(12,115,57,.12);
+    border-radius: 10px;
+    font-size: 25px;
+    line-height: 30px;
+  }
+}
