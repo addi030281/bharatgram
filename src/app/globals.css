@@ -885,3 +885,137 @@ button {
     padding: 0 14px 10px !important;
   }
 }
+
+
+/* Desktop Instagram-style icon rail: labels appear only while hovering/focusing.
+   Scoped to wide desktop so tablet and mobile layouts remain untouched. */
+@media (min-width: 1280px) {
+  .feed-redesign-grid {
+    grid-template-columns: 72px minmax(0, 650px) 290px !important;
+    margin-left: 72px !important;
+    margin-right: 28px !important;
+    max-width: none !important;
+    gap: 32px !important;
+  }
+  .feed-redesign-grid > aside:first-child.feed-desktop-sidebar {
+    position: fixed;
+    z-index: 60;
+    inset: 0 auto 0 0;
+    display: block;
+    width: 72px;
+    padding: 18px 8px;
+    background: #fff;
+    border-right: 1px solid #dbdbdb;
+    transition: width .22s ease;
+  }
+  .feed-desktop-sidebar:hover,
+  .feed-desktop-sidebar:focus-within {
+    width: 245px;
+    box-shadow: 12px 0 28px rgba(0,0,0,.08);
+  }
+  .feed-instagram-sidebar {
+    display: flex !important;
+    flex-direction: column;
+    height: 100%;
+    gap: 8px;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  .feed-sidebar-brand,
+  .feed-sidebar-item {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 48px;
+    gap: 16px;
+    padding: 10px 13px;
+    border: 0;
+    border-radius: 10px;
+    color: #262626;
+    background: transparent;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .feed-sidebar-brand { min-height: 66px; margin-bottom: 12px; }
+  .feed-sidebar-logo {
+    display: inline-flex;
+    flex: 0 0 28px;
+    width: 28px;
+    height: 28px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9px;
+    background: linear-gradient(135deg,#f97316,#fff 52%,#16a34a);
+    color: #172033;
+    font-size: 17px;
+    font-weight: 900;
+  }
+  .feed-sidebar-wordmark,
+  .feed-sidebar-label {
+    overflow: hidden;
+    width: 0;
+    opacity: 0;
+    font-size: 15px;
+    transition: opacity .12s ease;
+  }
+  .feed-sidebar-icon {
+    display: inline-flex;
+    flex: 0 0 28px;
+    width: 28px;
+    justify-content: center;
+    align-items: center;
+    font-size: 27px;
+    line-height: 1;
+  }
+  .feed-sidebar-item:hover,
+  .feed-sidebar-item:focus-visible,
+  .feed-sidebar-item.is-active { background: #f5f5f5; }
+  .feed-sidebar-primary { display: flex; flex-direction: column; gap: 7px; }
+  .feed-sidebar-secondary { display: flex; flex-direction: column; gap: 7px; margin-top: auto; }
+  .feed-sidebar-unread {
+    display: none;
+    width: 7px;
+    height: 7px;
+    margin-left: auto;
+    border-radius: 50%;
+    background: #e11d48;
+  }
+  .feed-sidebar-more { position: relative; }
+  .feed-sidebar-more summary { list-style: none; }
+  .feed-sidebar-more summary::-webkit-details-marker { display: none; }
+  .feed-sidebar-more-menu {
+    position: absolute;
+    left: 60px;
+    bottom: 0;
+    z-index: 80;
+    display: none;
+    min-width: 190px;
+    padding: 8px;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    background: white;
+    box-shadow: 0 8px 28px rgba(0,0,0,.14);
+  }
+  .feed-sidebar-more[open] .feed-sidebar-more-menu { display: grid; }
+  .feed-sidebar-more-menu button {
+    padding: 11px 12px;
+    border-radius: 8px;
+    text-align: left;
+    color: #262626;
+  }
+  .feed-sidebar-more-menu button:hover { background: #f5f5f5; }
+  .feed-desktop-sidebar:hover .feed-sidebar-wordmark,
+  .feed-desktop-sidebar:focus-within .feed-sidebar-wordmark,
+  .feed-desktop-sidebar:hover .feed-sidebar-label,
+  .feed-desktop-sidebar:focus-within .feed-sidebar-label {
+    width: auto;
+    opacity: 1;
+  }
+  .feed-desktop-sidebar:hover .feed-sidebar-unread,
+  .feed-desktop-sidebar:focus-within .feed-sidebar-unread { display: inline-block; }
+}
