@@ -710,6 +710,12 @@ export default function ProfilePage() {
           media_type: item.media_type,
           signedUrl: item.signedUrl,
         })),
+        authorName: profile.full_name,
+        username: profile.username,
+        avatarUrl: profile.avatar_url,
+        viewCount: selectedPost.viewCount,
+        postNumber: selectedPostIndex + 1,
+        totalPosts: posts.length,
       }
     : null;
 
