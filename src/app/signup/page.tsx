@@ -6,8 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { supabase } from "@/lib/supabase";
 
-const INSTAGRAM_URL =
-  "https://www.instagram.com/thebharatgram?jplx=aHN6aTh5aDB3cnNp";
+const INSTAGRAM_URL = "https://www.instagram.com/bharatgram4india/";
 
 export default function SignupPage() {
   const [fullName, setFullName] = useState("");
@@ -232,7 +231,7 @@ export default function SignupPage() {
                   Follow our official Instagram account.
                 </p>
                 <p className="mt-1 text-sm font-semibold text-slate-800">
-                  @thebharatgram
+                  @bharatgram4india
                 </p>
               </div>
             </div>

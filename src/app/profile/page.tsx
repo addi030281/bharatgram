@@ -1,9 +1,17 @@
 
 "use client";
 
-import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  useEffect,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
+import ProfilePostViewer, {
+  type ViewerPost,
+} from "./ProfilePostViewer";
 
 type Profile = {
   full_name: string;
@@ -22,24 +30,53 @@ type ProfileStats = {
   following_count: number;
 };
 
+type PostMedia = {
+  id: string;
+  media_type: string;
+  storage_path: string;
+  position: number;
+  signedUrl: string;
+};
+
+type ProfilePost = {
+  id: string;
+  user_id: string;
+  post_type: string;
+  content: string | null;
+  created_at: string;
+  media: PostMedia[];
+  viewCount: number;
+};
+
 const EMPTY_STATS: ProfileStats = {
   posts_count: 0,
   followers_count: 0,
   following_count: 0,
 };
 
+const TABS = ["Posts", "Reels", "Saved"] as const;
+type ProfileTab = (typeof TABS)[number];
+
 export default function ProfilePage() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
-  const [activeTab, setActiveTab] = useState("Posts");
+  const [activeTab, setActiveTab] = useState<ProfileTab>("Posts");
   const [editing, setEditing] = useState(false);
   const [userId, setUserId] = useState("");
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState("");
   const [stats, setStats] = useState<ProfileStats>(EMPTY_STATS);
   const [statsLoading, setStatsLoading] = useState(false);
+
+  const [posts, setPosts] = useState<ProfilePost[]>([]);
+  const [postsLoading, setPostsLoading] = useState(false);
+  const [postsError, setPostsError] = useState("");
+
+  const [selectedPostIndex, setSelectedPostIndex] = useState<number | null>(
+    null
+  );
 
   const [form, setForm] = useState({
     full_name: "",
@@ -72,6 +109,139 @@ export default function ProfilePage() {
     }
 
     setStatsLoading(false);
+  }
+
+  async function loadProfileContent(
+    profileId: string,
+    tab: ProfileTab,
+    isActive: () => boolean
+  ) {
+    setPostsLoading(true);
+    setPostsError("");
+
+    try {
+      let postIds: string[] = [];
+      let postQuery;
+
+      if (tab === "Saved") {
+        const { data: savedRows, error: savedError } = await supabase
+          .from("saved_posts")
+          .select("post_id")
+          .eq("user_id", profileId);
+
+        if (savedError) throw savedError;
+
+        postIds = (savedRows || [])
+          .map((row) => row.post_id)
+          .filter((id): id is string => Boolean(id));
+
+        if (postIds.length === 0) {
+          if (isActive()) setPosts([]);
+          return;
+        }
+
+        postQuery = supabase
+          .from("posts")
+          .select("id, user_id, post_type, content, created_at")
+          .in("id", postIds)
+          .order("created_at", { ascending: false });
+      } else {
+        postQuery = supabase
+          .from("posts")
+          .select("id, user_id, post_type, content, created_at")
+          .eq("user_id", profileId)
+          .order("created_at", { ascending: false });
+
+        if (tab === "Reels") {
+          postQuery = postQuery.eq("post_type", "video");
+        }
+      }
+
+      const { data: postRows, error: postError } = await postQuery;
+
+      if (postError) throw postError;
+
+      const rows = postRows || [];
+
+      if (rows.length === 0) {
+        if (isActive()) setPosts([]);
+        return;
+      }
+
+      const ids = rows.map((post) => post.id);
+
+      // Load view counts for all posts in this profile tab.
+      const { data: viewRows, error: viewError } = await supabase.rpc(
+        "get_post_view_counts",
+        { p_post_ids: ids }
+      );
+
+      if (viewError) {
+        console.error("Profile post view counts error:", viewError);
+      }
+
+      const viewCountByPost = new Map<string, number>();
+
+      for (const row of (viewRows || []) as {
+        post_id: string;
+        view_count: number | string;
+      }[]) {
+        viewCountByPost.set(row.post_id, Number(row.view_count || 0));
+      }
+
+      const { data: mediaRows, error: mediaError } = await supabase
+        .from("post_media")
+        .select("id, post_id, media_type, storage_path, position")
+        .in("post_id", ids)
+        .order("position", { ascending: true });
+
+      if (mediaError) throw mediaError;
+
+      const mediaByPost = new Map<string, PostMedia[]>();
+
+      for (const media of mediaRows || []) {
+        const { data: signedData, error: signedError } =
+          await supabase.storage
+            .from("posts")
+            .createSignedUrl(media.storage_path, 60 * 60);
+
+        if (signedError) {
+          console.error("Media URL error:", signedError);
+          continue;
+        }
+
+        const item: PostMedia = {
+          id: media.id,
+          media_type: media.media_type,
+          storage_path: media.storage_path,
+          position: media.position,
+          signedUrl: signedData.signedUrl,
+        };
+
+        const existing = mediaByPost.get(media.post_id) || [];
+        existing.push(item);
+        mediaByPost.set(media.post_id, existing);
+      }
+
+      const formattedPosts: ProfilePost[] = rows.map((post) => ({
+        ...post,
+        media: mediaByPost.get(post.id) || [],
+        viewCount: viewCountByPost.get(post.id) || 0,
+      }));
+
+      if (isActive()) setPosts(formattedPosts);
+    } catch (error) {
+      console.error("Profile content loading error:", error);
+
+      if (isActive()) {
+        setPosts([]);
+        setPostsError(
+          "We couldn't load this content. Please refresh the page and try again."
+        );
+      }
+    } finally {
+      if (isActive()) setPostsLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -146,7 +316,18 @@ export default function ProfilePage() {
     };
   }, []);
 
-  // Refresh counts when this profile's follow or post activity changes.
+  useEffect(() => {
+    if (!userId) return;
+
+    let active = true;
+
+    void loadProfileContent(userId, activeTab, () => active);
+
+    return () => {
+      active = false;
+    };
+  }, [userId, activeTab]);
+
   useEffect(() => {
     if (!userId) return;
 
@@ -376,7 +557,9 @@ export default function ProfilePage() {
       ) {
         showMessage("Permission denied. Please check your Supabase policies.");
       } else {
-        showMessage(errorText || "Unable to update your profile. Please try again.");
+        showMessage(
+          errorText || "Unable to update your profile. Please try again."
+        );
       }
     } finally {
       setSaving(false);
@@ -410,6 +593,36 @@ export default function ProfilePage() {
         block: "start",
       });
     }, 50);
+  }
+
+  function formatPostDate(date: string) {
+    return new Date(date).toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+  }
+
+  function openPost(index: number) {
+    setSelectedPostIndex(index);
+  }
+
+  function closePostViewer() {
+    setSelectedPostIndex(null);
+  }
+
+  function showPreviousPost() {
+    setSelectedPostIndex((current) =>
+      current !== null && current > 0 ? current - 1 : current
+    );
+  }
+
+  function showNextPost() {
+    setSelectedPostIndex((current) =>
+      current !== null && current < posts.length - 1
+        ? current + 1
+        : current
+    );
   }
 
   const initials = (profile?.full_name || "BG")
@@ -454,7 +667,10 @@ export default function ProfilePage() {
           >
             Log in
           </Link>
-          <Link href="/feed" className="mt-4 block text-sm font-semibold text-slate-500">
+          <Link
+            href="/feed"
+            className="mt-4 block text-sm font-semibold text-slate-500"
+          >
             Back to Feed
           </Link>
         </div>
@@ -479,6 +695,23 @@ export default function ProfilePage() {
       href: `/profile/${encodeURIComponent(profile.username)}/following`,
     },
   ];
+
+  const selectedPost =
+    selectedPostIndex !== null ? posts[selectedPostIndex] : null;
+
+  const viewerPost: ViewerPost | null = selectedPost
+    ? {
+        id: selectedPost.id,
+        post_type: selectedPost.post_type,
+        content: selectedPost.content,
+        created_at: selectedPost.created_at,
+        media: selectedPost.media.map((item) => ({
+          id: item.id,
+          media_type: item.media_type,
+          signedUrl: item.signedUrl,
+        })),
+      }
+    : null;
 
   return (
     <main className="min-h-screen pb-24 text-slate-900 lg:pb-8">
@@ -549,7 +782,9 @@ export default function ProfilePage() {
               <div className="mt-5 text-center sm:text-left">
                 <h2 className="text-lg font-bold">{profile.full_name}</h2>
                 {profile.bio && (
-                  <p className="mt-2 whitespace-pre-wrap text-sm">{profile.bio}</p>
+                  <p className="mt-2 whitespace-pre-wrap text-sm">
+                    {profile.bio}
+                  </p>
                 )}
                 {profile.website && (
                   <a
@@ -569,10 +804,11 @@ export default function ProfilePage() {
                 <p className="mt-3 text-sm font-medium text-green-800">
                   🇮🇳 Create • Share • Connect • Earn
                 </p>
-                <p className="mt-2 text-xs text-slate-400">BharatGram member</p>
+                <p className="mt-2 text-xs text-slate-400">
+                  BharatGram member
+                </p>
               </div>
 
-              {/* Mobile: three equal columns. Desktop: inline statistics. */}
               <div className="mt-7 grid grid-cols-3 divide-x divide-slate-200 border-y border-slate-100 py-4 text-center sm:flex sm:justify-start sm:gap-7 sm:divide-x-0 sm:border-0 sm:py-2 sm:text-left">
                 {profileStats.map((item) => {
                   const content = (
@@ -611,12 +847,12 @@ export default function ProfilePage() {
                   );
                 })}
               </div>
+
               {statsLoading && (
                 <p className="mt-1 text-center text-xs text-slate-400 sm:text-left">
                   Updating profile statistics...
                 </p>
               )}
-
             </div>
           </div>
         </section>
@@ -660,11 +896,15 @@ export default function ProfilePage() {
               </div>
 
               <div>
-                <label htmlFor="full_name" className={labelClass}>Full Name</label>
+                <label htmlFor="full_name" className={labelClass}>
+                  Full Name
+                </label>
                 <input
                   id="full_name"
                   value={form.full_name}
-                  onChange={(e) => setForm({ ...form, full_name: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, full_name: e.target.value })
+                  }
                   maxLength={100}
                   required
                   className={inputClass}
@@ -672,11 +912,18 @@ export default function ProfilePage() {
               </div>
 
               <div>
-                <label htmlFor="username" className={labelClass}>Username</label>
+                <label htmlFor="username" className={labelClass}>
+                  Username
+                </label>
                 <input
                   id="username"
                   value={form.username}
-                  onChange={(e) => setForm({ ...form, username: e.target.value.toLowerCase() })}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      username: e.target.value.toLowerCase(),
+                    })
+                  }
                   minLength={3}
                   maxLength={20}
                   pattern="[a-z0-9_]{3,20}"
@@ -689,11 +936,15 @@ export default function ProfilePage() {
               </div>
 
               <div>
-                <label htmlFor="bio" className={labelClass}>Bio</label>
+                <label htmlFor="bio" className={labelClass}>
+                  Bio
+                </label>
                 <textarea
                   id="bio"
                   value={form.bio}
-                  onChange={(e) => setForm({ ...form, bio: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, bio: e.target.value })
+                  }
                   maxLength={150}
                   rows={4}
                   placeholder="Tell the BharatGram community about yourself..."
@@ -705,20 +956,28 @@ export default function ProfilePage() {
               </div>
 
               <div>
-                <label htmlFor="website" className={labelClass}>Website</label>
+                <label htmlFor="website" className={labelClass}>
+                  Website
+                </label>
                 <input
                   id="website"
                   type="text"
                   value={form.website}
-                  onChange={(e) => setForm({ ...form, website: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, website: e.target.value })
+                  }
                   placeholder="www.example.com"
                   className={inputClass}
                 />
               </div>
 
               <div className="rounded-xl bg-slate-50 p-4">
-                <p className="text-sm font-bold text-slate-700">Email address</p>
-                <p className="mt-1 break-all text-sm text-slate-500">{profile.email}</p>
+                <p className="text-sm font-bold text-slate-700">
+                  Email address
+                </p>
+                <p className="mt-1 break-all text-sm text-slate-500">
+                  {profile.email}
+                </p>
                 <p className="mt-2 text-xs text-slate-400">
                   Email changes are managed separately through account settings.
                 </p>
@@ -747,10 +1006,14 @@ export default function ProfilePage() {
 
         <section id="posts-grid" className="mt-8 scroll-mt-24">
           <div className="flex justify-center border-y border-white/80">
-            {["Posts", "Reels", "Saved"].map((tab) => (
+            {TABS.map((tab) => (
               <button
                 key={tab}
-                onClick={() => setActiveTab(tab)}
+                onClick={() => {
+                  setSelectedPostIndex(null);
+                  setActiveTab(tab);
+                }}
+                aria-pressed={activeTab === tab}
                 className={`min-w-24 border-t-2 px-5 py-4 text-xs font-bold tracking-wider transition sm:min-w-32 ${
                   activeTab === tab
                     ? "border-green-700 text-green-800"
@@ -762,31 +1025,154 @@ export default function ProfilePage() {
             ))}
           </div>
 
-          <div className="flex min-h-72 flex-col items-center justify-center rounded-3xl px-5 py-12 text-center">
-            <div className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-slate-800 text-4xl">
-              {activeTab === "Posts" ? "▧" : activeTab === "Reels" ? "▶" : "🔖"}
+          {postsLoading ? (
+            <div className="flex min-h-72 flex-col items-center justify-center text-center">
+              <div className="h-10 w-10 animate-spin rounded-full border-4 border-green-200 border-t-green-700" />
+              <p className="mt-4 text-sm font-semibold text-slate-600">
+                Loading {activeTab.toLowerCase()}...
+              </p>
             </div>
-            <h2 className="mt-5 text-2xl font-black">
-              {activeTab === "Posts"
-                ? "Share Your First Moment"
-                : activeTab === "Reels"
-                  ? "Your Reels Will Appear Here"
-                  : "Your Saved Posts"}
-            </h2>
-            <p className="mt-3 max-w-sm text-sm leading-6 text-slate-600">
-              {activeTab === "Posts"
-                ? "Your photos, videos and posts will appear here when you start sharing with the BharatGram community."
-                : activeTab === "Reels"
-                  ? "Your video creations will be displayed here."
-                  : "Posts you save will be collected here for easy access."}
-            </p>
-            <Link
-              href="/feed"
-              className="mt-6 rounded-full bg-green-700 px-7 py-3 text-sm font-bold text-white shadow-md transition hover:bg-green-800"
-            >
-              Explore BharatGram
-            </Link>
-          </div>
+          ) : postsError ? (
+            <div className="flex min-h-72 flex-col items-center justify-center px-5 text-center">
+              <p className="max-w-md text-sm text-red-700">{postsError}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  if (userId) {
+                    void loadProfileContent(userId, activeTab, () => true);
+                  }
+                }}
+                className="mt-5 rounded-full bg-green-700 px-6 py-3 text-sm font-bold text-white hover:bg-green-800"
+              >
+                Try Again
+              </button>
+            </div>
+          ) : posts.length === 0 ? (
+            <div className="flex min-h-72 flex-col items-center justify-center rounded-3xl px-5 py-12 text-center">
+              <div className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-slate-800 text-4xl">
+                {activeTab === "Posts"
+                  ? "▧"
+                  : activeTab === "Reels"
+                    ? "▶"
+                    : "🔖"}
+              </div>
+              <h2 className="mt-5 text-2xl font-black">
+                {activeTab === "Posts"
+                  ? "No Posts Yet"
+                  : activeTab === "Reels"
+                    ? "No Reels Yet"
+                    : "No Saved Posts Yet"}
+              </h2>
+              <p className="mt-3 max-w-sm text-sm leading-6 text-slate-600">
+                {activeTab === "Posts"
+                  ? "Your photos, videos and posts will appear here when you share them with the BharatGram community."
+                  : activeTab === "Reels"
+                    ? "Your video creations will appear here."
+                    : "Posts you save from the feed will be collected here."}
+              </p>
+              <Link
+                href="/feed"
+                className="mt-6 rounded-full bg-green-700 px-7 py-3 text-sm font-bold text-white shadow-md transition hover:bg-green-800"
+              >
+                Explore BharatGram
+              </Link>
+            </div>
+          ) : (
+            <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-4">
+              {posts.map((post, index) => {
+                const firstMedia = post.media[0];
+                const isVideo =
+                  firstMedia?.media_type === "video" ||
+                  post.post_type === "video";
+                const isCarousel =
+                  post.post_type === "carousel" || post.media.length > 1;
+
+                return (
+                  <button
+                    key={post.id}
+                    type="button"
+                    onClick={() => openPost(index)}
+                    aria-label={`Open ${isVideo ? "Reel" : "post"} ${index + 1}`}
+                    className={`group relative block w-full ${
+                      activeTab === "Reels" ? "aspect-[9/16]" : "aspect-[3/4]"
+                    } overflow-hidden rounded-xl bg-slate-200 text-left shadow-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-green-600 sm:rounded-2xl`}
+                  >
+                    {firstMedia ? (
+                      firstMedia.media_type === "video" ? (
+                        <div className="relative h-full w-full">
+                          <video
+                            src={firstMedia.signedUrl}
+                            className="h-full w-full object-cover"
+                            muted
+                            playsInline
+                            preload="metadata"
+                          />
+                          <span className="absolute inset-0 flex items-center justify-center bg-black/10 text-4xl text-white drop-shadow-lg">
+                            ▶
+                          </span>
+                        </div>
+                      ) : (
+                        <img
+                          src={firstMedia.signedUrl}
+                          alt={post.content || "BharatGram post"}
+                          loading="lazy"
+                          className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                        />
+                      )
+                    ) : (
+                      <div className="flex h-full w-full flex-col justify-between overflow-hidden bg-white p-4 sm:p-6">
+                        <span className="text-xs font-bold uppercase tracking-wider text-green-700">
+                          BharatGram
+                        </span>
+                        <p className="line-clamp-6 break-words text-sm font-semibold text-slate-800 sm:text-base">
+                          {post.content || "Text post"}
+                        </p>
+                        <span className="text-[10px] text-slate-400">
+                          {formatPostDate(post.created_at)}
+                        </span>
+                      </div>
+                    )}
+
+                    {isVideo && firstMedia && (
+                      <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-black/65 px-2.5 py-1 text-xs font-bold text-white">
+                        ▶ Reel
+                      </span>
+                    )}
+
+                    {isCarousel && (
+                      <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-black/65 px-2.5 py-1 text-xs font-bold text-white">
+                        ▧ {post.media.length}
+                      </span>
+                    )}
+
+                    <span className="pointer-events-none absolute bottom-2 right-2 z-10 flex items-center gap-1.5 rounded-full bg-black/75 px-2.5 py-1.5 text-xs font-bold text-white shadow-lg">
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        className="h-4 w-4"
+                        aria-hidden="true"
+                      >
+                        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </svg>
+                      {formatCount(post.viewCount)}
+                    </span>
+
+                    {post.content && firstMedia && (
+                      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent p-3 pt-10 opacity-0 transition group-hover:opacity-100">
+                        <p className="line-clamp-3 text-xs font-medium text-white">
+                          {post.content}
+                        </p>
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </section>
 
         <footer className="py-8 text-center text-xs text-slate-500">
@@ -814,6 +1200,17 @@ export default function ProfilePage() {
           </Link>
         ))}
       </nav>
+
+      {viewerPost && selectedPostIndex !== null && (
+        <ProfilePostViewer
+          post={viewerPost}
+          onClose={closePostViewer}
+          onPrevious={showPreviousPost}
+          onNext={showNextPost}
+          hasPrevious={selectedPostIndex > 0}
+          hasNext={selectedPostIndex < posts.length - 1}
+        />
+      )}
     </main>
   );
 }
