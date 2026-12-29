@@ -1437,55 +1437,63 @@ export default function FeedPage() {
       )}
 
       <div className="feed-redesign-grid mx-auto grid max-w-[1440px] gap-6 px-3 py-5 sm:px-5 lg:grid-cols-[245px_minmax(0,650px)_290px] lg:gap-8 lg:px-8 lg:py-8">
-        {/* DESKTOP SIDEBAR */}
-        <aside className="hidden lg:block">
-          <nav className="feed-redesign-nav sticky top-24 space-y-2 rounded-[26px] border border-white/70 bg-white/55 p-3 shadow-[0_12px_35px_rgba(30,55,40,0.06)] backdrop-blur-xl">
-            <Link href="/feed" className="feed-desktop-brand flex items-center gap-3 px-3 pb-7 pt-2">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 via-white to-green-600 text-xl font-black text-slate-800 shadow-sm">B</span>
-              <span className="text-[22px] font-black tracking-tight"><span className="text-orange-600">Bharat</span><span className="text-green-700">Gram</span></span>
+        {/* DESKTOP SIDEBAR — Instagram-style compact rail, expands on hover */}
+        <aside className="feed-desktop-sidebar hidden lg:block">
+          <nav className="feed-redesign-nav feed-instagram-sidebar" aria-label="Main navigation">
+            <Link href="/feed" className="feed-desktop-brand feed-sidebar-brand" aria-label="BharatGram home">
+              <span className="feed-sidebar-logo">B</span>
+              <span className="feed-sidebar-wordmark"><span className="text-orange-600">Bharat</span><span className="text-green-700">Gram</span></span>
             </Link>
-            {[
-              ["⌂", "Home", "/feed"],
-              ["⌕", "Search", "#"],
-              ["▣", "Reels", "#"],
-              ["✉", "Messages", "#"],
-              ["♡", "Notifications", "#"],
-              ["＋", "Create", "#"],
-              ["♙", "Profile", "/profile"],
-            ].map(([icon, label, href]) => (
-              <a
-                key={label}
-                href={href}
-                onClick={(event) => {
-                  if (href === "#") {
-                    event.preventDefault();
 
-                    if (label === "Create") {
-                      setCreateMenuOpen(true);
-                    } else {
-                      showNotice(`${label} is coming soon.`);
+            <div className="feed-sidebar-primary">
+              {[
+                ["⌂", "Home", "/feed"],
+                ["⌕", "Search", "#"],
+                ["▣", "Reels", "#"],
+                ["✉", "Messages", "#"],
+                ["♡", "Notifications", "#"],
+                ["＋", "Create", "#"],
+                ["♙", "Profile", "/profile"],
+              ].map(([icon, label, href]) => (
+                <a
+                  key={label}
+                  href={href}
+                  onClick={(event) => {
+                    if (href === "#") {
+                      event.preventDefault();
+                      if (label === "Create") setCreateMenuOpen(true);
+                      else showNotice(`${label} is coming soon.`);
                     }
-                  }
-                }}
-                className={`flex items-center gap-4 rounded-xl px-4 py-3.5 text-base transition hover:bg-white/80 ${
-                  label === "Home"
-                    ? "bg-white/80 font-bold text-green-800 shadow-sm"
-                    : "font-medium text-slate-700"
-                }`}
-              >
-                <span className="w-7 text-center text-2xl">{icon}</span>
-                {label}
-              </a>
-            ))}
-          </nav>
+                  }}
+                  className={`feed-sidebar-item ${label === "Home" ? "is-active" : ""}`}
+                  aria-label={label}
+                >
+                  <span className="feed-sidebar-icon">{icon}</span>
+                  <span className="feed-sidebar-label">{label}</span>
+                  {label === "Messages" && <span className="feed-sidebar-unread" aria-label="Unread messages" />}
+                </a>
+              ))}
+            </div>
 
-          <div className="mt-12 px-4 text-xs leading-6 text-slate-500">
-            About · Help · Privacy · Terms
-            <br />
-            © 2026 BharatGram
-            <br />
-            Create | Share | Connect | Earn
-          </div>
+            <div className="feed-sidebar-secondary">
+              <button type="button" className="feed-sidebar-item" onClick={() => showNotice("Professional Dashboard is coming soon.")}>
+                <span className="feed-sidebar-icon">▤</span><span className="feed-sidebar-label">Professional dashboard</span>
+              </button>
+              <button type="button" className="feed-sidebar-item" onClick={() => showNotice("Settings are coming soon.")}>
+                <span className="feed-sidebar-icon">⚙</span><span className="feed-sidebar-label">Settings</span>
+              </button>
+              <details className="feed-sidebar-more">
+                <summary className="feed-sidebar-item">
+                  <span className="feed-sidebar-icon">☰</span><span className="feed-sidebar-label">More</span>
+                </summary>
+                <div className="feed-sidebar-more-menu">
+                  <button type="button" onClick={() => showNotice("Settings are coming soon.")}>Settings</button>
+                  <button type="button" onClick={() => showNotice("About BharatGram")}>About BharatGram</button>
+                  <button type="button" onClick={() => showNotice("Help is coming soon.")}>Help</button>
+                </div>
+              </details>
+            </div>
+          </nav>
         </aside>
 
         {/* MAIN FEED */}
