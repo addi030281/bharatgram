@@ -2158,13 +2158,7 @@ export default function FeedPage() {
           <span>Create</span>
         </button>
 
-        <button
-          onClick={() => showNotice("Messaging is coming soon.")}
-          className="flex min-w-0 flex-1 flex-col items-center gap-1 py-1 text-xs font-semibold text-slate-600"
-        >
-          <span className="text-2xl leading-7">✉</span>
-          <span>Messages</span>
-        </button>
+        
 
         <button
           onClick={() => showNotice("Search is coming soon.")}
