@@ -1,53 +1,63 @@
-
 @import "tailwindcss";
 
-/* BharatGram — Global Styles */
+/* BharatGram — shared visual foundation */
 
 :root {
   color-scheme: light;
+  --bg-ink: #172033;
+  --bg-green: #08783d;
+  --bg-saffron: #ef7d25;
+  --surface: rgba(255, 255, 255, 0.82);
 }
 
 * {
   box-sizing: border-box;
 }
 
-html,
-body {
+html {
   min-height: 100%;
-  margin: 0;
+  scroll-behavior: smooth;
+  background: #fffdf9;
 }
 
 body {
   min-height: 100vh;
-  color: #172033;
-
-  /* Balanced Indian Tricolour Background */
-  background-color: #ffffff;
+  margin: 0;
+  color: var(--bg-ink);
+  background-color: #fffdf9;
   background-image:
-    radial-gradient(
-      ellipse at 50% 0%,
-      rgba(255, 255, 255, 0.12) 0%,
-      transparent 65%
-    ),
+    radial-gradient(ellipse at 8% 4%, rgba(255, 153, 77, 0.22) 0%, transparent 34%),
+    radial-gradient(ellipse at 92% 94%, rgba(16, 139, 76, 0.18) 0%, transparent 38%),
     linear-gradient(
       180deg,
-      #ef8427 0%,
-      #f5a45f 10%,
-      #fbdcc2 19%,
-      #fffaf5 27%,
-      #ffffff 38%,
-      #ffffff 65%,
-      #f7fbf7 76%,
-      #d9ecdf 85%,
-      #78bd8c 93%,
-      #138a45 100%
+      #f18b3c 0%,
+      #f7b47e 9%,
+      #fbe7d7 18%,
+      #fffaf4 27%,
+      #ffffff 43%,
+      #ffffff 63%,
+      #f5faf5 75%,
+      #e1f0e4 86%,
+      #a7d4b3 94%,
+      #16834a 100%
     );
-
   background-repeat: no-repeat;
   background-attachment: fixed;
-  background-size: 100% 100%;
-
+  background-size: cover;
   font-family: var(--font-geist-sans), Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body::before {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  content: "";
+  background:
+    radial-gradient(ellipse 90% 23% at 50% 0%, rgba(255,255,255,.22), transparent 72%),
+    radial-gradient(ellipse 105% 22% at 50% 100%, rgba(255,255,255,.14), transparent 70%);
 }
 
 button,
@@ -55,4 +65,29 @@ input,
 textarea,
 select {
   font: inherit;
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  color: #123d2a;
+  background: rgba(242, 157, 87, 0.28);
+}
+
+:focus-visible {
+  outline: 3px solid rgba(13, 128, 66, 0.42);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
