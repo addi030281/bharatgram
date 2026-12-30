@@ -184,22 +184,6 @@ export default function FeedPage() {
   const [followingUserIds, setFollowingUserIds] = useState<string[]>([]);
 
   useEffect(() => {
-    if (!fullscreenVideo) return;
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setFullscreenVideo(null);
-    };
-    document.addEventListener("keydown", closeOnEscape);
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [fullscreenVideo]);
-
-  useEffect(() => {
     if (!feedMenuOpen) return;
 
     const closeOnOutsidePress = (event: PointerEvent) => {
@@ -238,6 +222,22 @@ export default function FeedPage() {
   const [commentOpen, setCommentOpen] = useState<string[]>([]);
   const [shareMenuPostId, setShareMenuPostId] = useState<string | null>(null);
   const [fullscreenVideo, setFullscreenVideo] = useState<{ postId: string; mediaId: string } | null>(null);
+
+  useEffect(() => {
+    if (!fullscreenVideo) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setFullscreenVideo(null);
+    };
+    document.addEventListener("keydown", closeOnEscape);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [fullscreenVideo]);
 
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
