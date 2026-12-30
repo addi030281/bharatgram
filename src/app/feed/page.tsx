@@ -260,10 +260,6 @@ export default function FeedPage() {
 
   // Post creation and Create menu
   const [composerOpen, setComposerOpen] = useState(false);
-  const [createMenuOpen, setCreateMenuOpen] = useState(false);
-  const [composerMode, setComposerMode] = useState<
-    "photo" | "carousel" | "video"
-  >("photo");
 
   const [commentText, setCommentText] = useState<Record<string, string>>({});
   const [replyText, setReplyText] = useState<Record<string, string>>({});
@@ -1669,7 +1665,7 @@ export default function FeedPage() {
           <div className="flex items-center justify-self-start">
             <button
               type="button"
-              onClick={() => openPostComposer("photo")}
+              onClick={() => openPostComposer()}
               className="flex h-9 w-9 items-center justify-center rounded-full text-3xl font-medium leading-none text-slate-900 hover:bg-slate-100"
               aria-label="Create"
             >
@@ -1902,7 +1898,7 @@ export default function FeedPage() {
               </p>
 
               <button
-                onClick={() => setCreateMenuOpen(true)}
+                onClick={() => openPostComposer()}
                 className="mt-6 rounded-full bg-green-700 px-7 py-3 text-sm font-bold text-white hover:bg-green-800"
               >
                 Create your first post
