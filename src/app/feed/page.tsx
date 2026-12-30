@@ -1975,6 +1975,7 @@ export default function FeedPage() {
                                 openFullscreenVideo(post.id, media.id);
                               }}
                               className="max-h-[680px] w-full cursor-pointer bg-black object-contain"
+                              style={{ filter: post.editorSettings.filter === "mono" ? "grayscale(1)" : post.editorSettings.filter === "warm" ? "sepia(.22) saturate(1.2)" : post.editorSettings.filter === "vivid" ? "saturate(1.65) contrast(1.08)" : "none" }}
                               aria-label="Open video in full screen"
                             />
                           ) : (
@@ -1983,6 +1984,7 @@ export default function FeedPage() {
                               alt="BharatGram post"
                               loading="lazy"
                               className="max-h-[680px] w-full object-contain"
+                              style={{ filter: post.editorSettings.filter === "mono" ? "grayscale(1)" : post.editorSettings.filter === "warm" ? "sepia(.22) saturate(1.2)" : post.editorSettings.filter === "vivid" ? "saturate(1.65) contrast(1.08)" : "none" }}
                             />
                           )}
                         </div>
@@ -1990,6 +1992,9 @@ export default function FeedPage() {
                     </div>
                     {post.overlayUrl && (
                       <img src={post.overlayUrl} alt="" className="pointer-events-none absolute left-1/4 top-1/4 z-[5] max-h-1/2 max-w-1/2 object-contain" />
+                    )}
+                    {typeof post.editorSettings.overlayText === "string" && post.editorSettings.overlayText.trim() && (
+                      <span className="pointer-events-none absolute bottom-12 left-4 right-4 z-[6] text-center text-2xl font-black text-white drop-shadow-[0_2px_5px_rgba(0,0,0,.9)]">{post.editorSettings.overlayText}</span>
                     )}
                     <div className="pointer-events-none absolute bottom-3 right-3 z-10">
                       <PostViewTracker
