@@ -42,6 +42,9 @@ type Post = {
   saved: boolean;
   reposted: boolean;
   media: PostMedia[];
+  audioUrl: string | null;
+  overlayUrl: string | null;
+  editorSettings: Record<string, unknown>;
 };
 
 type Comment = {
@@ -431,13 +434,29 @@ export default function FeedPage() {
   const refreshFeed = useCallback(async (currentUserId: string) => {
     const { data: postRows, error: postError } = await supabase
       .from("posts")
-      .select("id, user_id, post_type, content, created_at")
+      .select("id, user_id, post_type, content, created_at, audio_storage_path, overlay_storage_path, editor_settings")
       .in("post_type", ["text", "photo", "carousel", "video", "reel"])
       .order("created_at", { ascending: false });
 
     if (postError) throw postError;
 
     const rows = postRows || [];
+    const signedPostAssets = await Promise.all(rows.map(async (post) => {
+      const [audioResult, overlayResult] = await Promise.all([
+        post.audio_storage_path
+          ? supabase.storage.from("posts").createSignedUrl(post.audio_storage_path, 60 * 60)
+          : Promise.resolve({ data: null, error: null }),
+        post.overlay_storage_path
+          ? supabase.storage.from("posts").createSignedUrl(post.overlay_storage_path, 60 * 60)
+          : Promise.resolve({ data: null, error: null }),
+      ]);
+      return {
+        id: post.id,
+        audioUrl: audioResult.data?.signedUrl || null,
+        overlayUrl: overlayResult.data?.signedUrl || null,
+      };
+    }));
+    const postAssetMap = new Map(signedPostAssets.map((asset) => [asset.id, asset]));
 
     const { data: followingRows, error: followingError } = await supabase
       .from("follows")
@@ -616,6 +635,9 @@ export default function FeedPage() {
           (item) => item.user_id === currentUserId
         ),
         media: mediaByPost.get(post.id) || [],
+        audioUrl: postAssetMap.get(post.id)?.audioUrl || null,
+        overlayUrl: postAssetMap.get(post.id)?.overlayUrl || null,
+        editorSettings: (post.editor_settings || {}) as Record<string, unknown>,
       };
     });
 
@@ -1966,6 +1988,9 @@ export default function FeedPage() {
                         </div>
                       ))}
                     </div>
+                    {post.overlayUrl && (
+                      <img src={post.overlayUrl} alt="" className="pointer-events-none absolute left-1/4 top-1/4 z-[5] max-h-1/2 max-w-1/2 object-contain" />
+                    )}
                     <div className="pointer-events-none absolute bottom-3 right-3 z-10">
                       <PostViewTracker
                         postId={post.id}
@@ -1981,6 +2006,11 @@ export default function FeedPage() {
                   <p className="whitespace-pre-wrap break-words px-4 pb-5 text-sm leading-6 text-slate-800">
                     {post.content}
                   </p>
+                )}
+                {post.audioUrl && (
+                  <div className="px-4 pb-3">
+                    <audio src={post.audioUrl} controls preload="none" className="h-9 w-full" />
+                  </div>
                 )}
 
                 <div className="mx-4 border-t border-slate-100" />
