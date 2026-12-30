@@ -1,4 +1,3 @@
-import type { ComponentType } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -13,7 +12,7 @@ import {
 import { StatusBar as ExpoStatusBar } from "expo-status-bar";
 import { WebView } from "react-native-webview";
 
-const WebsiteView = WebView as unknown as ComponentType<any>;
+const WebsiteView: any = WebView;
 const WEBSITE_URL = "https://www.thebharatgram.com";
 
 export default function App() {
