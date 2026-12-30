@@ -84,13 +84,15 @@ export default function NotificationsPage() {
     setItems(rows);
     const actorIds = [...new Set(rows.map((row) => row.actor_id).filter((id): id is string => Boolean(id)))];
     if (actorIds.length) {
-      const { data: actorRows, error: actorError } = await supabase
-        .from("profiles")
-        .select("id, full_name, username, avatar_url")
-        .in("id", actorIds);
+      // Use the same secured author lookup used by the Feed. Direct profile
+      // reads are intentionally restricted to the signed-in user's own row.
+      const { data: actorRows, error: actorError } = await supabase.rpc(
+        "get_post_authors",
+        { user_ids: actorIds }
+      );
       if (!actorError) {
         const nextActors: Record<string, Actor> = {};
-        (actorRows || []).forEach((actor) => { nextActors[actor.id] = actor as Actor; });
+        ((actorRows || []) as Actor[]).forEach((actor) => { nextActors[actor.id] = actor; });
         setActors(nextActors);
       }
     } else {
