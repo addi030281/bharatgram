@@ -2239,61 +2239,33 @@ export default function FeedPage() {
       </div>
 
       {/* MOBILE NAVIGATION */}
-      <nav className="feed-redesign-mobile-nav fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t border-white/70 bg-white/95 px-1 py-2 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] backdrop-blur-xl lg:hidden">
-        <button
-          onClick={() =>
-            window.scrollTo({ top: 0, behavior: "smooth" })
+      <nav className="feed-redesign-mobile-nav fixed bottom-0 left-0 right-0 z-40 flex h-[58px] items-center justify-around border-t border-white/70 bg-white/95 px-2 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] backdrop-blur-xl lg:hidden" aria-label="Mobile navigation">
+        <Link href="/feed" aria-label="Home" className="flex h-full min-w-0 flex-1 items-center justify-center text-slate-800">
+          <span className="text-[27px] leading-none">⌂</span>
+        </Link>
+        <button type="button" aria-label="Reels" onClick={() => {
+          const videos = posts.flatMap((post) => post.media.filter((media) => media.media_type === "video").map((media) => ({ postId: post.id, mediaId: media.id })));
+          if (videos.length) {
+            const selected = videos[Math.floor(Math.random() * videos.length)];
+            openFullscreenVideo(selected.postId, selected.mediaId);
+          } else {
+            showNotice("No videos are available yet. Check back soon!");
           }
-          className="flex min-w-0 flex-1 flex-col items-center gap-1 py-1 text-xs font-semibold text-green-800"
-        >
-          <span className="text-2xl leading-7">⌂</span>
-          <span>Home</span>
+        }} className="flex h-full min-w-0 flex-1 items-center justify-center text-slate-800">
+          <span className="text-[25px] leading-none">▣</span>
         </button>
-
-        <button
-          onClick={() => showNotice("Reels are coming soon.")}
-          className="flex min-w-0 flex-1 flex-col items-center gap-1 py-1 text-xs font-semibold text-slate-600"
-        >
-          <span className="text-2xl leading-7">▣</span>
-          <span>Reels</span>
-        </button>
-
-        <button
-          onClick={() => setCreateMenuOpen(true)}
-          className="flex min-w-0 flex-1 flex-col items-center gap-1 py-1 text-xs font-semibold text-green-800"
-          aria-label="Create"
-        >
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 via-white to-green-600 text-3xl font-bold text-slate-800 shadow-sm">
-            +
+        <Link href="/messages" aria-label="Messages" className="flex h-full min-w-0 flex-1 items-center justify-center text-slate-800">
+          <span className="text-[25px] leading-none">✉</span>
+        </Link>
+        <Link href="/search" aria-label="Search" className="flex h-full min-w-0 flex-1 items-center justify-center text-slate-800">
+          <span className="text-[27px] leading-none">⌕</span>
+        </Link>
+        <Link href="/profile" aria-label="Profile" className="flex h-full min-w-0 flex-1 items-center justify-center">
+          <span className="flex h-7 w-7 items-center justify-center overflow-hidden rounded-full border-2 border-slate-800 bg-gradient-to-br from-orange-400 via-white to-green-500 text-xs font-bold text-slate-800">
+            {userAvatarUrl ? <img src={userAvatarUrl} alt="" className="h-full w-full object-cover" /> : "●"}
           </span>
-          <span>Create</span>
-        </button>
-
-        <button
-          onClick={() => showNotice("Messaging is coming soon.")}
-          className="flex min-w-0 flex-1 flex-col items-center gap-1 py-1 text-xs font-semibold text-slate-600"
-        >
-          <span className="text-2xl leading-7">✉</span>
-          <span>Messages</span>
-        </button>
-
-        <button
-          onClick={() => showNotice("Search is coming soon.")}
-          className="flex min-w-0 flex-1 flex-col items-center gap-1 py-1 text-xs font-semibold text-slate-600"
-        >
-          <span className="text-2xl leading-7">⌕</span>
-          <span>Search</span>
-        </button>
-
-        <Link
-          href="/profile"
-          className="flex min-w-0 flex-1 flex-col items-center gap-1 py-1 text-xs font-semibold text-slate-600"
-        >
-          <span className="text-2xl leading-7">♙</span>
-          <span>Profile</span>
         </Link>
       </nav>
-
       {/* STORY CREATION */}
       {storyComposerOpen && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto bg-black/70 p-3 sm:p-6">
