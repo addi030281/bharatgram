@@ -210,6 +210,49 @@ export default function FeedPage() {
   const [userName, setUserName] = useState("BharatGram Member");
   const [userUsername, setUserUsername] = useState("member");
   const [userAvatar, setUserAvatar] = useState("");
+  const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
+
+  useEffect(() => {
+    if (!userId) return;
+
+    const loadUnreadCount = async () => {
+      const { count, error } = await supabase
+        .from("notifications")
+        .select("id", { count: "exact", head: true })
+        .eq("recipient_id", userId)
+        .eq("is_read", false);
+
+      if (error) {
+        console.error("Unread notification count error:", error);
+        return;
+      }
+      setUnreadNotificationCount(count || 0);
+    };
+
+    void loadUnreadCount();
+
+    const channel = supabase
+      .channel(`feed-notification-badge-${userId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "notifications",
+          filter: `recipient_id=eq.${userId}`,
+        },
+        () => { void loadUnreadCount(); }
+      )
+      .subscribe();
+
+    const refreshOnFocus = () => { void loadUnreadCount(); };
+    window.addEventListener("focus", refreshOnFocus);
+
+    return () => {
+      window.removeEventListener("focus", refreshOnFocus);
+      void supabase.removeChannel(channel);
+    };
+  }, [userId]);
 
   // Post creation and Create menu
   const [composerOpen, setComposerOpen] = useState(false);
@@ -1591,14 +1634,18 @@ export default function FeedPage() {
           </div>
 
           <div className="flex items-center justify-self-end">
-            <button
-              type="button"
-              onClick={() => showNotice("Notifications are coming soon.")}
-              className="flex h-9 w-9 items-center justify-center rounded-full text-slate-900 hover:bg-slate-100"
-              aria-label="Notifications"
+            <Link
+              href="/notifications"
+              className="relative flex h-9 w-9 items-center justify-center rounded-full text-slate-900 hover:bg-slate-100"
+              aria-label={unreadNotificationCount ? `Notifications, ${unreadNotificationCount} unread` : "Notifications"}
             >
               <svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M20.8 8.8c0 4.1-8.8 10-8.8 10S3.2 12.9 3.2 8.8A4.7 4.7 0 0 1 12 6.4a4.7 4.7 0 0 1 8.8 2.4Z" /></svg>
-            </button>
+              {unreadNotificationCount > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full border-2 border-white bg-rose-600 px-1 text-[9px] font-bold leading-none text-white">
+                  {unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}
+                </span>
+              )}
+            </Link>
           </div>
         </div>
       </header>
