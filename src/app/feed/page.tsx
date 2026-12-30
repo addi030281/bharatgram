@@ -626,6 +626,20 @@ export default function FeedPage() {
     setPosts(mappedPosts);
   }, []);
 
+  useEffect(() => {
+    if (!userId) return;
+    const channel = supabase
+      .channel("feed-comment-activity-" + userId)
+      .on("postgres_changes", { event: "*", schema: "public", table: "comments" }, () => {
+        void refreshFeed(userId).catch((error) => console.error("Realtime comment refresh error:", error));
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "comment_likes" }, () => {
+        void refreshFeed(userId).catch((error) => console.error("Realtime comment-like refresh error:", error));
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [userId, refreshFeed]);
+
   const refreshStories = useCallback(async () => {
     setStoryLoading(true);
 
