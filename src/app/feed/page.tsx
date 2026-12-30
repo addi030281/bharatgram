@@ -184,6 +184,22 @@ export default function FeedPage() {
   const [followingUserIds, setFollowingUserIds] = useState<string[]>([]);
 
   useEffect(() => {
+    if (!fullscreenVideo) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setFullscreenVideo(null);
+    };
+    document.addEventListener("keydown", closeOnEscape);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [fullscreenVideo]);
+
+  useEffect(() => {
     if (!feedMenuOpen) return;
 
     const closeOnOutsidePress = (event: PointerEvent) => {
@@ -221,6 +237,7 @@ export default function FeedPage() {
   const [commentText, setCommentText] = useState<Record<string, string>>({});
   const [commentOpen, setCommentOpen] = useState<string[]>([]);
   const [shareMenuPostId, setShareMenuPostId] = useState<string | null>(null);
+  const [fullscreenVideo, setFullscreenVideo] = useState<{ postId: string; mediaId: string } | null>(null);
 
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
@@ -1699,9 +1716,14 @@ export default function FeedPage() {
                           {media.media_type === "video" ? (
                             <video
                               src={media.url}
-                              controls
+                              muted
+                              loop
+                              autoPlay
                               playsInline
-                              className="max-h-[680px] w-full bg-black object-contain"
+                              preload="metadata"
+                              onClick={() => setFullscreenVideo({ postId: post.id, mediaId: media.id })}
+                              className="max-h-[680px] w-full cursor-pointer bg-black object-contain"
+                              aria-label="Open video in full screen"
                             />
                           ) : (
                             <img
@@ -2273,6 +2295,188 @@ export default function FeedPage() {
           </div>
         </div>
       )}
+
+      {/* FULL-SCREEN VIDEO / REEL VIEWER */}
+      {fullscreenVideo && (() => {
+        const activePost = posts.find((item) => item.id === fullscreenVideo.postId);
+        const activeMedia = activePost?.media.find((item) => item.id === fullscreenVideo.mediaId);
+        if (!activePost || !activeMedia) return null;
+
+        return (
+          <div
+            className="fixed inset-0 z-[120] flex h-[100dvh] w-screen items-center justify-center overflow-hidden bg-black text-white"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Full-screen video viewer"
+          >
+            <button
+              type="button"
+              onClick={() => setFullscreenVideo(null)}
+              className="absolute left-4 top-4 z-30 flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-3xl text-white backdrop-blur-sm"
+              aria-label="Close video viewer"
+            >
+              ×
+            </button>
+
+            <div className="relative flex h-full w-full items-center justify-center">
+              <video
+                key={activeMedia.id}
+                src={activeMedia.url}
+                controls
+                autoPlay
+                playsInline
+                className="h-full w-full object-contain"
+              />
+
+              <div className="absolute bottom-6 left-4 z-20 max-w-[calc(100%-104px)] text-white drop-shadow-lg sm:bottom-8 sm:left-8 sm:max-w-md">
+                <div className="mb-2 flex items-center gap-2">
+                  <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border border-white/70 bg-gradient-to-br from-orange-400 to-green-600 text-xs font-bold">
+                    {activePost.avatarUrl ? (
+                      <img src={activePost.avatarUrl} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      initials(activePost.authorName)
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold">{activePost.authorName}</p>
+                    <p className="text-xs text-white/75">@{activePost.username} · {timeAgo(activePost.created_at)}</p>
+                  </div>
+                </div>
+                {activePost.content && (
+                  <p className="max-h-24 overflow-y-auto whitespace-pre-wrap break-words text-sm leading-5">
+                    {activePost.content}
+                  </p>
+                )}
+              </div>
+
+              <div className="absolute bottom-24 right-3 z-30 flex flex-col items-center gap-5 sm:bottom-1/2 sm:right-6 sm:translate-y-1/2">
+                <button
+                  type="button"
+                  disabled={busyPost === activePost.id}
+                  onClick={() => toggleLike(activePost)}
+                  aria-label={activePost.liked ? "Unlike post" : "Like post"}
+                  aria-pressed={activePost.liked}
+                  className={`flex flex-col items-center gap-1 drop-shadow-lg ${activePost.liked ? "text-red-400" : "text-white"}`}
+                >
+                  <svg viewBox="0 0 24 24" className="h-7 w-7" fill={activePost.liked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                    <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z" />
+                  </svg>
+                  <span className="text-[11px] font-semibold">{activePost.likes.toLocaleString("en-IN")}</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={busyPost === activePost.id}
+                  onClick={() => toggleDislike(activePost)}
+                  aria-label={activePost.disliked ? "Remove dislike" : "Dislike post"}
+                  aria-pressed={activePost.disliked}
+                  className={`flex flex-col items-center gap-1 drop-shadow-lg ${activePost.disliked ? "text-orange-300" : "text-white"}`}
+                >
+                  <svg viewBox="0 0 24 24" className="h-7 w-7" fill={activePost.disliked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M7 10V3H4a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h3Zm0 0 4 11a2 2 0 0 0 2-2v-4h5.2a2 2 0 0 0 2-2.4l-1.4-7A2 2 0 0 0 16.8 4H7" />
+                  </svg>
+                  <span className="text-[11px] font-semibold">{activePost.dislikes.toLocaleString("en-IN")}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => toggleComments(activePost.id)}
+                  aria-label="Open comments"
+                  aria-expanded={commentOpen.includes(activePost.id)}
+                  className="flex flex-col items-center gap-1 drop-shadow-lg"
+                >
+                  <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z" />
+                  </svg>
+                  <span className="text-[11px] font-semibold">{activePost.comments.length.toLocaleString("en-IN")}</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={busyPost === activePost.id}
+                  onClick={() => toggleReshare(activePost)}
+                  aria-label={activePost.reposted ? "Remove reshare" : "Reshare post"}
+                  aria-pressed={activePost.reposted}
+                  className={`flex flex-col items-center gap-1 drop-shadow-lg ${activePost.reposted ? "text-sky-300" : "text-white"}`}
+                >
+                  <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="m17 2 4 4-4 4" /><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4" /><path d="M21 13v2a3 3 0 0 1-3 3H3" />
+                  </svg>
+                  <span className="text-[11px] font-semibold">{activePost.reshares.toLocaleString("en-IN")}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => sharePost(activePost.id)}
+                  aria-label="Share post"
+                  className="flex flex-col items-center gap-1 drop-shadow-lg"
+                >
+                  <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 16V3m0 0L7 8m5-5 5 5" /><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
+                  </svg>
+                  <span className="text-[11px] font-semibold">Share</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={busyPost === activePost.id}
+                  onClick={() => toggleSave(activePost)}
+                  aria-label={activePost.saved ? "Remove saved post" : "Save post"}
+                  aria-pressed={activePost.saved}
+                  className={`flex flex-col items-center gap-1 drop-shadow-lg ${activePost.saved ? "text-emerald-300" : "text-white"}`}
+                >
+                  <svg viewBox="0 0 24 24" className="h-7 w-7" fill={activePost.saved ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-4-6 4V4.8Z" />
+                  </svg>
+                  <span className="text-[11px] font-semibold">{activePost.saved ? "Saved" : "Save"}</span>
+                </button>
+              </div>
+
+              {shareMenuPostId === activePost.id && (
+                <div className="absolute bottom-24 right-20 z-40 w-64 rounded-2xl border border-white/15 bg-slate-950/95 p-3 text-white shadow-2xl backdrop-blur sm:bottom-1/2 sm:right-24 sm:translate-y-1/2">
+                  <div className="mb-2 flex items-center justify-between">
+                    <p className="text-sm font-bold">Share this video</p>
+                    <button type="button" onClick={() => setShareMenuPostId(null)} aria-label="Close share options" className="px-2 text-xl">×</button>
+                  </div>
+                  <button type="button" onClick={() => copyPostLink(activePost.id)} className="w-full rounded-xl bg-white/10 px-3 py-3 text-left text-sm">Copy post link</button>
+                  <button type="button" onClick={() => shareWithDevice(activePost.id)} className="mt-2 w-full rounded-xl bg-white px-3 py-3 text-sm font-semibold text-slate-900">Share with apps on this device</button>
+                </div>
+              )}
+
+              {commentOpen.includes(activePost.id) && (
+                <div className="absolute bottom-24 left-3 z-30 flex max-h-[42vh] w-[min(320px,calc(100%-100px))] flex-col overflow-hidden rounded-2xl border border-white/15 bg-black/85 p-3 shadow-2xl backdrop-blur sm:bottom-8 sm:left-8">
+                  <div className="mb-2 flex items-center justify-between">
+                    <p className="text-sm font-bold">Comments · {activePost.comments.length}</p>
+                    <button type="button" onClick={() => toggleComments(activePost.id)} aria-label="Close comments" className="px-2 text-xl">×</button>
+                  </div>
+                  <div className="min-h-0 flex-1 space-y-3 overflow-y-auto">
+                    {activePost.comments.length ? activePost.comments.map((comment) => (
+                      <div key={comment.id} className="text-xs">
+                        <span className="font-bold">{comment.authorName}</span>{" "}
+                        <span className="text-white/85">{comment.content}</span>
+                        <p className="mt-1 text-[10px] text-white/50">{timeAgo(comment.created_at)}</p>
+                      </div>
+                    )) : <p className="text-xs text-white/65">Be the first to comment.</p>}
+                  </div>
+                  <form
+                    onSubmit={(event) => { event.preventDefault(); publishComment(activePost.id); }}
+                    className="mt-3 flex gap-2"
+                  >
+                    <input
+                      value={commentText[activePost.id] || ""}
+                      onChange={(event) => setCommentText((current) => ({ ...current, [activePost.id]: event.target.value }))}
+                      placeholder="Write a comment..."
+                      maxLength={2000}
+                      className="min-w-0 flex-1 rounded-full border border-white/20 bg-white/10 px-3 py-2 text-xs text-white outline-none placeholder:text-white/50 focus:border-green-400"
+                    />
+                    <button type="submit" disabled={busyPost === activePost.id || !(commentText[activePost.id] || "").trim()} className="rounded-full bg-green-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Send</button>
+                  </form>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* STORY VIEWER */}
       {currentStoryGroup && currentStory && (
