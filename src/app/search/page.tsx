@@ -45,7 +45,7 @@ export default function SearchPage() {
 
   return (
     <main className="min-h-screen bg-[#fafafa] pb-20">
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur">
+      <header className="bharat-mobile-header sticky top-0 z-30 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur">
         <div className="mx-auto flex max-w-2xl items-center gap-3">
           <Link href="/feed" aria-label="Back to feed" className="text-2xl text-slate-700">‹</Link>
           <form onSubmit={search} className="flex flex-1 items-center rounded-xl bg-slate-100 px-3">
@@ -72,12 +72,12 @@ export default function SearchPage() {
           </>
         )}
       </section>
-      <nav className="fixed bottom-0 left-0 right-0 z-40 flex h-[58px] items-center justify-around border-t border-slate-200 bg-white/95 px-2 lg:hidden" aria-label="Mobile navigation">
-        <Link href="/feed" aria-label="Home" className="text-2xl text-slate-800">⌂</Link>
-        <Link href="/feed?open=reels" aria-label="Reels" className="text-2xl text-slate-800">▣</Link>
-        <Link href="/messages" aria-label="Messages" className="text-2xl text-slate-800">✉</Link>
-        <Link href="/search" aria-label="Search" className="text-2xl text-slate-800">⌕</Link>
-        <Link href="/profile" aria-label="Profile" className="text-2xl text-slate-800">♙</Link>
+      <nav className="bharat-mobile-footer fixed bottom-0 left-0 right-0 z-40 flex h-[58px] items-center justify-around border-t border-slate-200 bg-white/95 px-2 lg:hidden" aria-label="Mobile navigation">
+        <Link href="/feed" aria-label="Home" className="text-2xl text-slate-800"><span>⌂</span><span className="bharat-nav-label">Home</span></Link>
+        <Link href="/feed?open=reels" aria-label="Reels" className="text-2xl text-slate-800"><span>▣</span><span className="bharat-nav-label">Reels</span></Link>
+        <Link href="/messages" aria-label="Messages" className="text-2xl text-slate-800"><span>✉</span><span className="bharat-nav-label">Messages</span></Link>
+        <Link href="/search" aria-label="Search" className="text-2xl text-slate-800"><span>⌕</span><span className="bharat-nav-label">Search</span></Link>
+        <Link href="/profile" aria-label="Profile" className="text-2xl text-slate-800"><span>♙</span><span className="bharat-nav-label">Profile</span></Link>
       </nav>
     </main>
   );
