@@ -222,6 +222,9 @@ export default function FeedPage() {
   const [commentOpen, setCommentOpen] = useState<string[]>([]);
   const [shareMenuPostId, setShareMenuPostId] = useState<string | null>(null);
   const [fullscreenVideo, setFullscreenVideo] = useState<{ postId: string; mediaId: string } | null>(null);
+  const [fullscreenVideoQueue, setFullscreenVideoQueue] = useState<Array<{ postId: string; mediaId: string }>>([]);
+  const fullscreenTouchStartY = useRef<number | null>(null);
+  const fullscreenWheelLocked = useRef(false);
 
   // Make feed overlays part of browser history so the phone's Back button
   // dismisses the active overlay before leaving the current page.
@@ -247,6 +250,37 @@ export default function FeedPage() {
 
 
 
+  function openFullscreenVideo(postId: string, mediaId: string) {
+    const videos = posts.flatMap((post) =>
+      post.media.filter((media) => media.media_type === "video").map((media) => ({ postId: post.id, mediaId: media.id }))
+    );
+    const remaining = videos.filter((item) => item.postId !== postId || item.mediaId !== mediaId);
+    for (let index = remaining.length - 1; index > 0; index -= 1) {
+      const swapIndex = Math.floor(Math.random() * (index + 1));
+      [remaining[index], remaining[swapIndex]] = [remaining[swapIndex], remaining[index]];
+    }
+    setFullscreenVideoQueue([{ postId, mediaId }, ...remaining]);
+    setFullscreenVideo({ postId, mediaId });
+  }
+
+  function moveFullscreenVideo(direction: 1 | -1) {
+    if (!fullscreenVideo || fullscreenVideoQueue.length < 2) return;
+    const currentIndex = fullscreenVideoQueue.findIndex((item) => item.postId === fullscreenVideo.postId && item.mediaId === fullscreenVideo.mediaId);
+    const nextIndex = currentIndex + direction;
+    if (currentIndex < 0 || nextIndex < 0 || nextIndex >= fullscreenVideoQueue.length) return;
+    setFullscreenVideo(fullscreenVideoQueue[nextIndex]);
+  }
+
+  function handleFullscreenTouchEnd(event: React.TouchEvent<HTMLDivElement>) {
+    const startY = fullscreenTouchStartY.current;
+    fullscreenTouchStartY.current = null;
+    if (startY === null) return;
+    const target = event.target as HTMLElement;
+    if (target.closest("button, a, input, textarea, [role=slider]")) return;
+    const distance = startY - event.changedTouches[0].clientY;
+    if (Math.abs(distance) < 55) return;
+    moveFullscreenVideo(distance > 0 ? 1 : -1);
+  }
   // Keep feed, full-screen and Story playback mutually exclusive.
   const pauseOtherVideos = (activeVideo: HTMLVideoElement) => {
     document.querySelectorAll("video").forEach((video) => {
@@ -1801,7 +1835,7 @@ export default function FeedPage() {
                               onClick={(event) => {
                                 pauseOtherVideos(event.currentTarget);
                                 openHistoryOverlay("fullscreen-video");
-                                setFullscreenVideo({ postId: post.id, mediaId: media.id });
+                                openFullscreenVideo(post.id, media.id);
                               }}
                               className="max-h-[680px] w-full cursor-pointer bg-black object-contain"
                               aria-label="Open video in full screen"
@@ -2389,6 +2423,14 @@ export default function FeedPage() {
             role="dialog"
             aria-modal="true"
             aria-label="Full-screen video viewer"
+            onTouchStart={(event) => { fullscreenTouchStartY.current = event.touches[0].clientY; }}
+            onTouchEnd={handleFullscreenTouchEnd}
+            onWheel={(event) => {
+              if (fullscreenWheelLocked.current || Math.abs(event.deltaY) < 25) return;
+              fullscreenWheelLocked.current = true;
+              moveFullscreenVideo(event.deltaY > 0 ? 1 : -1);
+              window.setTimeout(() => { fullscreenWheelLocked.current = false; }, 650);
+            }}
           >
             <button
               type="button"
