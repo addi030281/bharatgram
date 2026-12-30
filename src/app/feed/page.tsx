@@ -1292,7 +1292,7 @@ export default function FeedPage() {
             <button
               type="button"
               onClick={() => setCreateMenuOpen(true)}
-              className="flex h-9 w-9 items-center justify-center rounded-full text-3xl font-light leading-none text-slate-900 hover:bg-slate-100"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-3xl font-medium leading-none text-slate-900 hover:bg-slate-100"
               aria-label="Create"
             >
               ＋
@@ -1310,9 +1310,9 @@ export default function FeedPage() {
                 onClick={() => setFeedMenuOpen((open) => !open)}
                 aria-expanded={feedMenuOpen}
                 aria-label="Choose feed"
-                className="rounded-full px-2 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-100"
+                className="ml-0.5 flex h-7 w-6 items-center justify-center rounded-full text-slate-800 hover:bg-slate-100"
               >
-                ⌄
+                <svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m5.5 7.5 4.5 4.5 4.5-4.5" /></svg>
               </button>
               {feedMenuOpen && (
                 <div className="absolute left-0 top-10 z-[90] w-44 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-xl">
@@ -1339,10 +1339,10 @@ export default function FeedPage() {
             <button
               type="button"
               onClick={() => showNotice("Notifications are coming soon.")}
-              className="flex h-9 w-9 items-center justify-center rounded-full text-2xl text-slate-900 hover:bg-slate-100"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-slate-900 hover:bg-slate-100"
               aria-label="Notifications"
             >
-              ♡
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M20.8 8.8c0 4.1-8.8 10-8.8 10S3.2 12.9 3.2 8.8A4.7 4.7 0 0 1 12 6.4a4.7 4.7 0 0 1 8.8 2.4Z" /></svg>
             </button>
           </div>
         </div>
