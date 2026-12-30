@@ -260,10 +260,6 @@ export default function FeedPage() {
 
   // Post creation and Create menu
   const [composerOpen, setComposerOpen] = useState(false);
-  const [createMenuOpen, setCreateMenuOpen] = useState(false);
-  const [composerMode, setComposerMode] = useState<
-    "photo" | "carousel" | "video"
-  >("photo");
 
   const [commentText, setCommentText] = useState<Record<string, string>>({});
   const [replyText, setReplyText] = useState<Record<string, string>>({});
@@ -896,31 +892,8 @@ export default function FeedPage() {
   }
 
   // Open the post creator in the requested mode.
-  function openPostComposer(
-    mode: "photo" | "carousel" | "video" = "photo"
-  ) {
-    setComposerMode(mode);
-    setCreateMenuOpen(false);
+  function openPostComposer() {
     setComposerOpen(true);
-  }
-
-  // Handle the five choices in the Create menu.
-  function handleCreateChoice(
-    choice: "photo" | "carousel" | "video" | "story" | "reel"
-  ) {
-    setCreateMenuOpen(false);
-
-    if (choice === "story") {
-      openStoryComposer();
-      return;
-    }
-
-    if (choice === "reel") {
-      showNotice("Reels are coming soon.");
-      return;
-    }
-
-    openPostComposer(choice);
   }
 
   function closeStoryComposer() {
@@ -1669,7 +1642,7 @@ export default function FeedPage() {
           <div className="flex items-center justify-self-start">
             <button
               type="button"
-              onClick={() => setCreateMenuOpen(true)}
+              onClick={() => openPostComposer()}
               className="flex h-9 w-9 items-center justify-center rounded-full text-3xl font-medium leading-none text-slate-900 hover:bg-slate-100"
               aria-label="Create"
             >
@@ -1764,7 +1737,7 @@ export default function FeedPage() {
                   onClick={(event) => {
                     if (href === "#") {
                       event.preventDefault();
-                      if (label === "Create") setCreateMenuOpen(true);
+                      if (label === "Create") openPostComposer();
                       else showNotice(`${label} is coming soon.`);
                     }
                   }}
@@ -1862,111 +1835,16 @@ export default function FeedPage() {
             </div>
           </div>
 
-          {/* BHARATGRAM CREATE MENU */}
-          {createMenuOpen && (
-            <div
-              className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
-              onClick={() => setCreateMenuOpen(false)}
-            >
-              <div
-                className="w-full max-w-md rounded-3xl border border-white/70 bg-white p-6 shadow-2xl"
-                onClick={(event) => event.stopPropagation()}
-              >
-                <div className="mb-5 flex items-center justify-between">
-                  <div>
-                    <h2 className="text-xl font-black text-slate-900">
-                      Create
-                    </h2>
-
-                    <p className="mt-1 text-sm text-slate-500">
-                      Share something with BharatGram.
-                    </p>
-                  </div>
-
-                  <button
-                    onClick={() => setCreateMenuOpen(false)}
-                    className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-xl text-slate-600 hover:bg-slate-200"
-                    aria-label="Close create menu"
-                  >
-                    ×
-                  </button>
-                </div>
-
-                <div className="space-y-3">
-                  {[
-                    {
-                      id: "photo",
-                      icon: "📷",
-                      title: "Photo",
-                      description: "Share a photo",
-                    },
-                    {
-                      id: "carousel",
-                      icon: "▦",
-                      title: "Carousel",
-                      description: "Share multiple photos",
-                    },
-                    {
-                      id: "video",
-                      icon: "🎬",
-                      title: "Video",
-                      description: "Share a video",
-                    },
-                    {
-                      id: "story",
-                      icon: "⭕",
-                      title: "Story",
-                      description: "Share a 24-hour story",
-                    },
-                    {
-                      id: "reel",
-                      icon: "▶",
-                      title: "Reel",
-                      description: "Coming soon",
-                    },
-                  ].map((item) => (
-                    <button
-                      key={item.id}
-                      onClick={() =>
-                        handleCreateChoice(
-                          item.id as
-                            | "photo"
-                            | "carousel"
-                            | "video"
-                            | "story"
-                            | "reel"
-                        )
-                      }
-                      className="flex w-full items-center gap-4 rounded-2xl border border-slate-100 p-4 text-left transition hover:border-green-200 hover:bg-green-50"
-                    >
-                      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-100 via-white to-green-100 text-2xl">
-                        {item.icon}
-                      </span>
-
-                      <span className="flex-1">
-                        <span className="block font-bold text-slate-800">
-                          {item.title}
-                        </span>
-
-                        <span className="mt-1 block text-xs text-slate-500">
-                          {item.description}
-                        </span>
-                      </span>
-
-                      <span className="text-xl text-slate-400">›</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
           {/* POST COMPOSER */}
           {composerOpen && userId && (
             <PostComposer
               userId={userId}
-              initialMode={composerMode}
               onClose={() => setComposerOpen(false)}
+              onSelectStory={() => {
+                setComposerOpen(false);
+                openStoryComposer();
+              }}
+              onUnavailableMode={(mode) => showNotice(mode === "live" ? "Live broadcasting is coming soon." : "Reels creation is coming soon.")}
               onPublished={async () => {
                 await refreshFeed(userId);
                 showNotice("Your post has been published!");
@@ -1997,7 +1875,7 @@ export default function FeedPage() {
               </p>
 
               <button
-                onClick={() => setCreateMenuOpen(true)}
+                onClick={() => openPostComposer()}
                 className="mt-6 rounded-full bg-green-700 px-7 py-3 text-sm font-bold text-white hover:bg-green-800"
               >
                 Create your first post
