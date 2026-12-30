@@ -2240,9 +2240,9 @@ export default function FeedPage() {
 
       {/* MOBILE NAVIGATION */}
       <nav className="feed-redesign-mobile-nav fixed bottom-0 left-0 right-0 z-40 flex h-[58px] items-center justify-around border-t border-white/70 bg-white/95 px-2 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] backdrop-blur-xl lg:hidden" aria-label="Mobile navigation">
-        <Link href="/feed" aria-label="Home" className="flex h-full min-w-0 flex-1 items-center justify-center text-slate-800">
+        <button type="button" onClick={() => window.location.reload()} aria-label="Home" className="flex h-full min-w-0 flex-1 items-center justify-center text-slate-800">
           <span className="text-[27px] leading-none">⌂</span>
-        </Link>
+        </button>
         <button type="button" aria-label="Reels" onClick={() => {
           const videos = posts.flatMap((post) => post.media.filter((media) => media.media_type === "video").map((media) => ({ postId: post.id, mediaId: media.id })));
           if (videos.length) {
@@ -2262,7 +2262,7 @@ export default function FeedPage() {
         </Link>
         <Link href="/profile" aria-label="Profile" className="flex h-full min-w-0 flex-1 items-center justify-center">
           <span className="flex h-7 w-7 items-center justify-center overflow-hidden rounded-full border-2 border-slate-800 bg-gradient-to-br from-orange-400 via-white to-green-500 text-xs font-bold text-slate-800">
-            {userAvatarUrl ? <img src={userAvatarUrl} alt="" className="h-full w-full object-cover" /> : "●"}
+            {userAvatar ? <img src={userAvatar} alt="" className="h-full w-full object-cover" /> : "●"}
           </span>
         </Link>
       </nav>
