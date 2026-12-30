@@ -95,7 +95,7 @@ const st=StyleSheet.create({
  logoMark:{fontSize:20,color:"#fff",fontWeight:"900"},
  brand:{fontSize:22,fontWeight:"900",letterSpacing:-1},
  heading:{fontSize:25,fontWeight:"900",color:C.ink,textAlign:"center"},
- muted:{fontSize:13,color:C.muted,lineHeight:20,textAlign:"center"},
+ muted:{fontSize:13,color:C.muted,lineHeight:20,textAlign:"center"},\n tiny:{fontSize:10,color:C.muted},
  top:{height:56,paddingHorizontal:13,flexDirection:"row",alignItems:"center",justifyContent:"space-between",backgroundColor:"rgba(255,255,255,0.96)",borderBottomWidth:1,borderColor:"#F0E9DF"},
  headerAction:{width:38,height:38,borderRadius:19,alignItems:"center",justifyContent:"center",backgroundColor:"#F8F6F1"},
  headerPlus:{fontSize:29,color:C.ink,lineHeight:32,fontWeight:"400"},
