@@ -380,7 +380,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
               >
                 <span className={recording ? "h-8 w-8 rounded-md bg-red-500" : "h-[58px] w-[58px] rounded-full bg-white"} />
               </button>
-              <button type="button" onClick={() => setCameraFacing((value) => value === "environment" ? "user" : "environment")} disabled={!!currentMedia} aria-label="Flip camera" className="flex h-14 w-14 items-center justify-center rounded-full bg-white/10 text-2xl">↻</button>
+              <button type="button" onClick={() => setCameraFacing((value) => value === "environment" ? "user" : "environment")} aria-label="Flip camera" className="flex h-14 w-14 items-center justify-center rounded-full bg-white/10 text-2xl">↻</button>
             </div>
             {media.length > 0 && <div className="mb-2 flex justify-center gap-1 overflow-x-auto">{media.map((item, index) => <button key={item.previewUrl} type="button" onClick={() => removeMedia(index)} className="relative h-9 w-9 shrink-0 overflow-hidden rounded-md border border-white/60">{item.file.type.startsWith("video/") ? <video src={item.previewUrl} className="h-full w-full object-cover" /> : <img src={item.previewUrl} alt="" className="h-full w-full object-cover" />}<span className="absolute right-0 top-0 bg-black/70 px-1 text-[8px]">×</span></button>)}</div>}
             <div className="mb-3 flex items-center justify-center gap-7">
