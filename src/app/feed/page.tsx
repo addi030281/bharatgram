@@ -517,6 +517,11 @@ export default function FeedPage() {
           story.story_type === "text"
             ? Boolean(story.text_content?.trim())
             : story.media.length > 0
+        )
+        .filter(
+          (story) =>
+            story.user_id === userId ||
+            followingUserIds.includes(story.user_id)
         );
 
       const grouped = new Map<string, StoryGroup>();
@@ -557,7 +562,7 @@ export default function FeedPage() {
     } finally {
       setStoryLoading(false);
     }
-  }, [userId]);
+  }, [userId, followingUserIds]);
 
   useEffect(() => {
     let active = true;
@@ -1419,97 +1424,65 @@ export default function FeedPage() {
 
         {/* MAIN FEED */}
         <section className="min-w-0 space-y-6">
-          {/* STORIES */}
+          {/* STORY CIRCLES */}
           <div className="rounded-2xl border border-white/70 bg-white/80 p-4 shadow-sm backdrop-blur">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="font-bold text-slate-800">Stories</h2>
-
-              <button
-                onClick={() =>
-                  refreshStories().catch(() =>
-                    showNotice("Unable to refresh Stories.")
-                  )
-                }
-                className="text-xs font-semibold text-green-700"
-              >
-                Refresh
-              </button>
-            </div>
-
             <div className="flex gap-4 overflow-x-auto pb-2">
-              <button
-                onClick={openStoryComposer}
-                className="flex w-[66px] shrink-0 flex-col items-center gap-2"
-              >
-                <span className="relative flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-orange-400 via-white to-green-600 p-[3px]">
-                  <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-full border-2 border-white bg-slate-100 text-sm font-bold text-slate-800">
-                    {userAvatar ? (
-                      <img
-                        src={userAvatar}
-                        alt=""
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      initials(userName)
-                    )}
-                  </span>
+              {(() => {
+                const ownStoryIndex = stories.findIndex((group) => group.user_id === userId);
+                const ownStory = ownStoryIndex >= 0 ? stories[ownStoryIndex] : null;
 
-                  <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-green-700 text-lg font-bold text-white">
-                    +
-                  </span>
-                </span>
+                return (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => ownStory ? openStoryViewer(ownStoryIndex) : openStoryComposer()}
+                      className="flex w-[66px] shrink-0 flex-col items-center gap-2"
+                      aria-label={ownStory ? "View your story" : "Add to your story"}
+                    >
+                      <span className={`relative flex h-16 w-16 items-center justify-center rounded-full p-[3px] ${ownStory?.hasUnseen ? "bg-gradient-to-br from-orange-400 via-pink-500 to-purple-600" : "bg-gradient-to-br from-orange-400 via-white to-green-600"}`}>
+                        <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-full border-2 border-white bg-slate-100 text-sm font-bold text-slate-800">
+                          {userAvatar ? (
+                            <img src={userAvatar} alt="" className="h-full w-full object-cover" />
+                          ) : (
+                            initials(userName)
+                          )}
+                        </span>
+                        {!ownStory && (
+                          <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-green-700 text-lg font-bold text-white">
+                            +
+                          </span>
+                        )}
+                      </span>
+                      <span className="w-full truncate text-center text-xs text-slate-600">
+                        Your story
+                      </span>
+                    </button>
 
-                <span className="w-full truncate text-center text-xs text-slate-600">
-                  Your story
-                </span>
-              </button>
-
-              {stories.map((group, index) => (
-                <button
-                  key={group.user_id}
-                  onClick={() => openStoryViewer(index)}
-                  className="flex w-[66px] shrink-0 flex-col items-center gap-2"
-                >
-                  <span
-                    className={`flex h-16 w-16 items-center justify-center rounded-full p-[3px] ${
-                      group.hasUnseen
-                        ? "bg-gradient-to-br from-orange-400 via-pink-500 to-purple-600"
-                        : "bg-slate-300"
-                    }`}
-                  >
-                    <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-full border-2 border-white bg-slate-100 text-sm font-bold text-slate-800">
-                      {group.avatarUrl ? (
-                        <img
-                          src={group.avatarUrl}
-                          alt=""
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        initials(group.authorName)
-                      )}
-                    </span>
-                  </span>
-
-                  <span className="w-full truncate text-center text-xs text-slate-600">
-                    {group.user_id === userId
-                      ? "Your story"
-                      : group.username}
-                  </span>
-                </button>
-              ))}
-
-              {storyLoading && (
-                <span className="self-center text-xs text-slate-500">
-                  Loading Stories...
-                </span>
-              )}
+                    {stories.map((group, index) => group.user_id === userId ? null : (
+                      <button
+                        key={group.user_id}
+                        type="button"
+                        onClick={() => openStoryViewer(index)}
+                        className="flex w-[66px] shrink-0 flex-col items-center gap-2"
+                      >
+                        <span className={`flex h-16 w-16 items-center justify-center rounded-full p-[3px] ${group.hasUnseen ? "bg-gradient-to-br from-orange-400 via-pink-500 to-purple-600" : "bg-slate-300"}`}>
+                          <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-full border-2 border-white bg-slate-100 text-sm font-bold text-slate-800">
+                            {group.avatarUrl ? (
+                              <img src={group.avatarUrl} alt="" className="h-full w-full object-cover" />
+                            ) : (
+                              initials(group.authorName)
+                            )}
+                          </span>
+                        </span>
+                        <span className="w-full truncate text-center text-xs text-slate-600">
+                          {group.username}
+                        </span>
+                      </button>
+                    ))}
+                  </>
+                );
+              })()}
             </div>
-
-            {stories.length === 0 && (
-              <p className="mt-2 text-xs text-slate-400">
-                No active Stories yet. Share your first moment!
-              </p>
-            )}
           </div>
 
           {/* BHARATGRAM CREATE MENU */}
