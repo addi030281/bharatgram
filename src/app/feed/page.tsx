@@ -432,7 +432,7 @@ export default function FeedPage() {
     const { data: postRows, error: postError } = await supabase
       .from("posts")
       .select("id, user_id, post_type, content, created_at")
-      .in("post_type", ["text", "photo", "carousel", "video"])
+      .in("post_type", ["text", "photo", "carousel", "video", "reel"])
       .order("created_at", { ascending: false });
 
     if (postError) throw postError;
@@ -1844,7 +1844,7 @@ export default function FeedPage() {
                 setComposerOpen(false);
                 openStoryComposer();
               }}
-              onUnavailableMode={(mode) => showNotice(mode === "live" ? "Live broadcasting is coming soon." : "Reels creation is coming soon.")}
+              onUnavailableMode={() => showNotice("Live broadcasting is coming soon.")}
               onPublished={async () => {
                 await refreshFeed(userId);
                 showNotice("Your post has been published!");
