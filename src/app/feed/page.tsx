@@ -178,6 +178,9 @@ export default function FeedPage() {
   const router = useRouter();
 
   const [posts, setPosts] = useState<Post[]>([]);
+  const [feedTab, setFeedTab] = useState<"following" | "favorites">("following");
+  const [feedMenuOpen, setFeedMenuOpen] = useState(false);
+  const [followingUserIds, setFollowingUserIds] = useState<string[]>([]);
   const [stories, setStories] = useState<StoryGroup[]>([]);
   const [viewedStoryIds, setViewedStoryIds] = useState<string[]>([]);
   const trackedStoryImpressions = useRef(new Set<string>());
@@ -229,6 +232,14 @@ export default function FeedPage() {
     if (postError) throw postError;
 
     const rows = postRows || [];
+
+    const { data: followingRows, error: followingError } = await supabase
+      .from("follows")
+      .select("following_id")
+      .eq("follower_id", currentUserId);
+
+    if (followingError) throw followingError;
+    setFollowingUserIds((followingRows || []).map((row) => row.following_id));
 
     if (rows.length === 0) {
       setPosts([]);
@@ -1246,14 +1257,32 @@ export default function FeedPage() {
       ? currentStory.media.length
       : 1;
 
+  const visiblePosts = posts.filter((post) =>
+    feedTab === "following"
+      ? followingUserIds.includes(post.user_id) || post.user_id === userId
+      : post.saved
+  );
+
   return (
     <main className="feed-redesign min-h-screen bg-transparent pb-20 text-slate-900 lg:pb-8">
       <header className="sticky top-0 z-40 border-b border-white/60 bg-white/85 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 lg:px-8">
-          <Link href="/feed" className="text-2xl font-black tracking-tight">
-            <span className="text-orange-600">Bharat</span>
-            <span className="text-green-700">Gram</span>
-          </Link>
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-3 md:h-16 md:px-4 lg:px-8">
+          <div className="flex min-w-0 items-center gap-2">
+            <button type="button" onClick={() => setCreateMenuOpen(true)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-2xl font-light text-slate-900 hover:bg-slate-100" aria-label="Create">＋</button>
+            <Link href="/feed" className="text-xl font-black tracking-tight sm:text-2xl">
+              <span className="text-orange-600">Bharat</span>
+              <span className="text-green-700">Gram</span>
+            </Link>
+            <div className="relative">
+              <button type="button" onClick={() => setFeedMenuOpen((open) => !open)} aria-expanded={feedMenuOpen} aria-label="Choose feed" className="rounded-full px-2 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-100">⌄</button>
+              {feedMenuOpen && (
+                <div className="absolute left-0 top-10 z-[90] w-44 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-xl">
+                  <button type="button" onClick={() => { setFeedTab("following"); setFeedMenuOpen(false); }} className={`block w-full px-4 py-3 text-left text-sm ${feedTab === "following" ? "font-bold text-green-700" : "text-slate-700 hover:bg-slate-50"}`}>Following</button>
+                  <button type="button" onClick={() => { setFeedTab("favorites"); setFeedMenuOpen(false); }} className={`block w-full px-4 py-3 text-left text-sm ${feedTab === "favorites" ? "font-bold text-green-700" : "text-slate-700 hover:bg-slate-50"}`}>Favorites</button>
+                </div>
+              )}
+            </div>
+          </div>
 
           <div className="hidden w-80 md:block">
             <input
@@ -1584,7 +1613,7 @@ export default function FeedPage() {
                 Loading your BharatGram Feed...
               </p>
             </div>
-          ) : posts.length === 0 ? (
+          ) : visiblePosts.length === 0 ? (
             <div className="rounded-2xl border border-white/70 bg-white/85 px-5 py-14 text-center shadow-sm">
               <div className="text-5xl">🇮🇳</div>
 
@@ -1605,7 +1634,7 @@ export default function FeedPage() {
               </button>
             </div>
           ) : (
-            posts.map((post) => (
+            visiblePosts.map((post) => (
               <article
                 key={post.id}
                 id={`post-${post.id}`}
