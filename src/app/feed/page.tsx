@@ -1049,6 +1049,15 @@ export default function FeedPage() {
 
         if (error) throw error;
       } else {
+        // A post can have only one reaction from the current user.
+        const { error: removeDislikeError } = await supabase
+          .from("post_dislikes")
+          .delete()
+          .eq("post_id", post.id)
+          .eq("user_id", userId);
+
+        if (removeDislikeError) throw removeDislikeError;
+
         const { error } = await supabase.from("post_likes").insert({
           post_id: post.id,
           user_id: userId,
@@ -1081,6 +1090,15 @@ export default function FeedPage() {
 
         if (error) throw error;
       } else {
+        // A post can have only one reaction from the current user.
+        const { error: removeLikeError } = await supabase
+          .from("post_likes")
+          .delete()
+          .eq("post_id", post.id)
+          .eq("user_id", userId);
+
+        if (removeLikeError) throw removeLikeError;
+
         const { error } = await supabase.from("post_dislikes").insert({
           post_id: post.id,
           user_id: userId,
