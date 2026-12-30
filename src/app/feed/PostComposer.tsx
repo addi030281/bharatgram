@@ -23,6 +23,10 @@ const VIDEOS = ["video/mp4", "video/quicktime", "video/webm"];
 
 export default function PostComposer({ userId, onClose, onPublished, onSelectStory, onUnavailableMode }: PostComposerProps) {
   const [activeTab, setActiveTab] = useState<CreateTab>("post");
+  const [multiSelect, setMultiSelect] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [flashMode, setFlashMode] = useState<"off" | "on" | "auto">("off");
+  const touchStartX = useRef<number | null>(null);
   const [step, setStep] = useState<"camera" | "edit">("camera");
   const [media, setMedia] = useState<SelectedMedia[]>([]);
   const [caption, setCaption] = useState("");
@@ -145,6 +149,29 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
   function handleGallery(event: ChangeEvent<HTMLInputElement>) {
     addMedia(Array.from(event.target.files || []));
     event.target.value = "";
+  }
+
+  function cycleFlash() {
+    const next = flashMode === "off" ? "on" : flashMode === "on" ? "auto" : "off";
+    setFlashMode(next);
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (track) {
+      const constraints = { advanced: [{ torch: next === "on" }] } as unknown as MediaTrackConstraints;
+      void track.applyConstraints(constraints).catch(() => {
+        setMessage("Flash control is not supported by this camera. Use your phone camera's flash if available.");
+      });
+    }
+  }
+
+  function handleModeSwipe(endX: number) {
+    if (touchStartX.current === null) return;
+    const delta = endX - touchStartX.current;
+    touchStartX.current = null;
+    if (Math.abs(delta) < 55) return;
+    const modes: CreateTab[] = ["post", "story", "reel", "live"];
+    const current = modes.indexOf(activeTab);
+    const next = modes[Math.max(0, Math.min(modes.length - 1, current + (delta < 0 ? 1 : -1)))];
+    if (next !== activeTab) chooseTab(next);
   }
 
   function capturePhoto() {
@@ -332,15 +359,21 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
   const galleryAccept = activeTab === "reel" ? "video/mp4,video/quicktime,video/webm" : "image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm";
 
   return (
-    <div className="fixed inset-0 z-[110] h-[100dvh] w-screen overflow-hidden bg-black text-white" role="dialog" aria-modal="true" aria-label="Create">
+    <div onTouchStart={(event) => { touchStartX.current = event.touches[0]?.clientX ?? null; }} onTouchEnd={(event) => handleModeSwipe(event.changedTouches[0]?.clientX ?? 0)} className="fixed inset-0 z-[110] h-[100dvh] w-screen overflow-hidden bg-black text-white" role="dialog" aria-modal="true" aria-label="Create">
       {step === "camera" ? (
         <div className="relative flex h-full w-full flex-col bg-black">
           <div className="relative min-h-0 flex-1 overflow-hidden bg-black">
-            <video ref={cameraRef} autoPlay muted playsInline className="absolute inset-0 h-full w-full object-cover" />
+            <video ref={cameraRef} autoPlay muted playsInline className={"absolute inset-0 h-full w-full object-cover " + (currentMedia ? "opacity-0" : "opacity-100")} />
+            {currentMedia && (currentMedia.file.type.startsWith("video/") ? <video src={currentMedia.previewUrl} controls playsInline className="absolute inset-0 h-full w-full object-contain bg-black" /> : <img src={currentMedia.previewUrl} alt="Selected media preview" className={"absolute inset-0 h-full w-full " + (fitMode === "cover" ? "object-cover" : "object-contain")} />)}
             <div className="absolute left-4 right-4 top-[max(env(safe-area-inset-top),14px)] z-20 flex items-center justify-between">
-              <button type="button" onClick={onClose} disabled={publishing || recording} aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-full bg-black/35 text-3xl backdrop-blur">×</button>
-              <span className="h-11 w-11" />
+              <button type="button" onClick={onClose} disabled={publishing || recording} aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-full bg-black/45 text-3xl backdrop-blur">×</button>
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={cycleFlash} aria-label={"Flash " + flashMode} className="rounded-full bg-black/45 px-3 py-2 text-xs font-bold backdrop-blur">⚡ {flashMode.toUpperCase()}</button>
+                <button type="button" onClick={() => setSettingsOpen((value) => !value)} aria-label="Creator settings" className="flex h-11 w-11 items-center justify-center rounded-full bg-black/45 text-xl backdrop-blur">⚙</button>
+              </div>
             </div>
+            {settingsOpen && <div className="absolute right-4 top-[max(calc(env(safe-area-inset-top)+62px),76px)] z-30 w-56 rounded-2xl border border-white/15 bg-black/85 p-4 shadow-2xl backdrop-blur-xl"><p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/70">Camera settings</p><p className="text-xs leading-5 text-white/75">Camera and microphone permissions are controlled by your phone browser. Flash availability depends on the device.</p><button type="button" onClick={() => setSettingsOpen(false)} className="mt-3 w-full rounded-lg bg-white/15 py-2 text-xs font-bold">Done</button></div>}
+            {currentMedia && <div className="absolute bottom-4 left-4 z-20 flex gap-1 rounded-full bg-black/55 p-1 backdrop-blur">{(["original", "square", "portrait", "landscape"] as RatioName[]).map((value) => <button key={value} type="button" onClick={() => setRatio(value)} className={"rounded-full px-2 py-1 text-[10px] font-bold " + (ratio === value ? "bg-white text-black" : "text-white")}>{value === "original" ? "Original" : value === "square" ? "1:1" : value === "portrait" ? "4:5" : "16:9"}</button>)}</div>}
             {!cameraReady && (
               <div className="absolute inset-0 flex items-center justify-center px-8 text-center">
                 <div><div className="mb-3 text-5xl">◉</div><p className="text-sm font-semibold">Opening camera…</p><p className="mt-2 text-xs text-white/60">{cameraError || "Allow camera access when your browser asks."}</p></div>
@@ -355,7 +388,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
               <button type="button" onClick={() => fileInputRef.current?.click()} className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl border border-white/40 bg-white/10 text-2xl" aria-label="Open gallery">
                 {media[0] ? (media[0].file.type.startsWith("video/") ? <video src={media[0].previewUrl} className="h-full w-full object-cover" /> : <img src={media[0].previewUrl} alt="" className="h-full w-full object-cover" />) : "▧"}
               </button>
-              <input ref={fileInputRef} type="file" accept={galleryAccept} multiple={activeTab !== "reel"} onChange={handleGallery} className="hidden" />
+              <input ref={fileInputRef} type="file" accept={galleryAccept} multiple={activeTab !== "reel" && multiSelect} onChange={handleGallery} className="hidden" />
               <button
                 type="button"
                 onPointerDown={handleShutterDown}
@@ -382,10 +415,17 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
               </button>
               <button type="button" onClick={() => setCameraFacing((value) => value === "environment" ? "user" : "environment")} aria-label="Flip camera" className="flex h-14 w-14 items-center justify-center rounded-full bg-white/10 text-2xl">↻</button>
             </div>
-            {media.length > 0 && <div className="mb-2 flex justify-center gap-1 overflow-x-auto">{media.map((item, index) => <button key={item.previewUrl} type="button" onClick={() => removeMedia(index)} className="relative h-9 w-9 shrink-0 overflow-hidden rounded-md border border-white/60">{item.file.type.startsWith("video/") ? <video src={item.previewUrl} className="h-full w-full object-cover" /> : <img src={item.previewUrl} alt="" className="h-full w-full object-cover" />}<span className="absolute right-0 top-0 bg-black/70 px-1 text-[8px]">×</span></button>)}</div>}
-            <div className="mb-3 flex items-center justify-center gap-7">
+            {media.length > 0 && <div className="mb-2 flex justify-center gap-1 overflow-x-auto">{media.map((item, index) => <button key={item.previewUrl} type="button" onClick={() => removeMedia(index)} aria-label={"Remove selected item " + (index + 1)} className="relative h-10 w-10 shrink-0 overflow-hidden rounded-md border border-white/60">{item.file.type.startsWith("video/") ? <video src={item.previewUrl} className="h-full w-full object-cover" /> : <img src={item.previewUrl} alt="" className="h-full w-full object-cover" />}<span className="absolute left-1 top-1 rounded-full bg-sky-500 px-1.5 text-[9px] font-black text-white">{index + 1}</span><span className="absolute right-0 top-0 bg-black/70 px-1 text-[8px]">×</span></button>)}</div>}
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <button type="button" onClick={() => fileInputRef.current?.click()} className="rounded-full bg-white/10 px-3 py-2 text-[10px] font-bold text-white/85">▤ Recents</button>
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={() => setMultiSelect((value) => !value)} aria-pressed={multiSelect} className={"rounded-full px-3 py-2 text-[10px] font-bold " + (multiSelect ? "bg-white text-black" : "bg-white/10 text-white/85")}>▦ Select multiple</button>
+                <button type="button" onClick={() => { stopCamera(); setCameraError(""); setMedia([]); void startCamera(); }} className="rounded-full bg-white/10 px-3 py-2 text-[10px] font-bold text-white/85">◎ Camera</button>
+              </div>
+            </div>
+            <div className="mb-3 flex items-center justify-center gap-7 overflow-x-auto">
               {(["post", "story", "reel", "live"] as CreateTab[]).map((tab) => (
-                <button key={tab} type="button" onClick={() => chooseTab(tab)} className={"text-[11px] font-extrabold tracking-[.12em] " + (activeTab === tab ? "text-yellow-300" : "text-white/65")}>
+                <button key={tab} type="button" onClick={() => chooseTab(tab)} aria-pressed={activeTab === tab} className={"shrink-0 text-[11px] font-extrabold tracking-[.12em] transition " + (activeTab === tab ? "scale-110 text-yellow-300" : "text-white/65")}>
                   {tab.toUpperCase()}
                 </button>
               ))}
