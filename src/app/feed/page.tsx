@@ -1737,7 +1737,7 @@ export default function FeedPage() {
                   onClick={(event) => {
                     if (href === "#") {
                       event.preventDefault();
-                      if (label === "Create") openPostComposer("photo");
+                      if (label === "Create") openPostComposer();
                       else showNotice(`${label} is coming soon.`);
                     }
                   }}
