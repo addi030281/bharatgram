@@ -40,6 +40,8 @@ function notificationText(item: NotificationRow) {
     case "follow": return "started following you.";
     case "like": return "liked your post.";
     case "comment": return preview ? `commented: “${preview}”` : "commented on your post.";
+    case "comment_reply": return preview ? `replied to your comment: “${preview}”` : "replied to your comment.";
+    case "comment_like": return "liked your comment.";
     case "repost": return "reshared your post.";
     case "mention": return "mentioned you.";
     case "story_reaction": return "reacted to your story.";
@@ -50,7 +52,7 @@ function notificationText(item: NotificationRow) {
 
 function notificationIcon(type: string) {
   if (type === "follow") return "＋";
-  if (type === "comment" || type === "story_reply") return "▤";
+  if (type === "comment" || type === "comment_reply" || type === "story_reply") return "▤";
   if (type === "repost") return "⟳";
   if (type === "mention") return "@";
   if (type === "story_reaction") return "✨";
@@ -233,7 +235,7 @@ export default function NotificationsPage() {
                     <p className="text-sm leading-5 text-slate-800"><span className="font-bold">{name}</span> {notificationText(item)}</p>
                     <p className="mt-1 text-xs text-slate-500">{timeAgo(item.created_at)}</p>
                   </div>
-                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg ${item.type === "like" ? "bg-rose-50 text-rose-600" : "bg-slate-100 text-slate-600"}`} aria-hidden="true">{notificationIcon(item.type)}</span>
+                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg ${item.type === "like" || item.type === "comment_like" ? "bg-rose-50 text-rose-600" : "bg-slate-100 text-slate-600"}`} aria-hidden="true">{notificationIcon(item.type)}</span>
                   {!item.is_read && <span className="h-2 w-2 shrink-0 rounded-full bg-green-600" aria-label="Unread" />}
                 </button>
               );
