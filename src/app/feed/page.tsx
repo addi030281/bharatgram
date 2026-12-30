@@ -1976,7 +1976,7 @@ export default function FeedPage() {
                                 openFullscreenVideo(post.id, media.id);
                               }}
                               className="max-h-[680px] w-full cursor-pointer bg-black object-contain"
-                              style={{ filter: post.editorSettings.filter === "mono" ? "grayscale(1)" : post.editorSettings.filter === "warm" ? "sepia(.22) saturate(1.2)" : post.editorSettings.filter === "vivid" ? "saturate(1.65) contrast(1.08)" : "none" }}
+                              style={{ filter: post.editorSettings.filter === "mono" ? "grayscale(1)" : post.editorSettings.filter === "warm" ? "sepia(.22) saturate(1.2)" : post.editorSettings.filter === "vivid" ? "saturate(1.65) contrast(1.08)" : "none", objectFit: post.editorSettings.fitMode === "cover" ? "cover" : "contain" }}
                               aria-label="Open video in full screen"
                             />
                           ) : (
@@ -1985,7 +1985,7 @@ export default function FeedPage() {
                               alt="BharatGram post"
                               loading="lazy"
                               className="max-h-[680px] w-full object-contain"
-                              style={{ filter: post.editorSettings.filter === "mono" ? "grayscale(1)" : post.editorSettings.filter === "warm" ? "sepia(.22) saturate(1.2)" : post.editorSettings.filter === "vivid" ? "saturate(1.65) contrast(1.08)" : "none" }}
+                              style={{ filter: post.editorSettings.filter === "mono" ? "grayscale(1)" : post.editorSettings.filter === "warm" ? "sepia(.22) saturate(1.2)" : post.editorSettings.filter === "vivid" ? "saturate(1.65) contrast(1.08)" : "none", objectFit: post.editorSettings.fitMode === "cover" ? "cover" : "contain" }}
                             />
                           )}
                         </div>
