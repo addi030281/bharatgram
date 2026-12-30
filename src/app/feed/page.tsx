@@ -220,6 +220,7 @@ export default function FeedPage() {
 
   const [commentText, setCommentText] = useState<Record<string, string>>({});
   const [commentOpen, setCommentOpen] = useState<string[]>([]);
+  const [shareMenuPostId, setShareMenuPostId] = useState<string | null>(null);
 
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
@@ -1230,30 +1231,54 @@ export default function FeedPage() {
     }
   }
 
-  async function sharePost(postId: string) {
+  function sharePost(postId: string) {
+    setShareMenuPostId((current) => current === postId ? null : postId);
+  }
+
+  async function shareWithDevice(postId: string) {
     const url = `${window.location.origin}/feed#post-${postId}`;
 
-    try {
-      if (navigator.share) {
-        await navigator.share({
-          title: "BharatGram",
-          text: "Check out this post on BharatGram!",
-          url,
-        });
-      } else {
-        await navigator.clipboard.writeText(url);
-        showNotice("Post link copied!");
-      }
-    } catch (error) {
-      if (error instanceof Error && error.name === "AbortError") return;
+    if (!navigator.share) {
+      showNotice("Use one of the sharing apps below.");
+      return;
+    }
 
-      try {
-        await navigator.clipboard.writeText(url);
-        showNotice("Post link copied!");
-      } catch {
-        showNotice(url);
+    try {
+      await navigator.share({
+        title: "BharatGram",
+        text: "Check out this post on BharatGram!",
+        url,
+      });
+      setShareMenuPostId(null);
+    } catch (error) {
+      if (!(error instanceof Error && error.name === "AbortError")) {
+        showNotice("Unable to open your device share options.");
       }
     }
+  }
+
+  async function copyPostLink(postId: string) {
+    const url = `${window.location.origin}/feed#post-${postId}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setShareMenuPostId(null);
+      showNotice("Post link copied!");
+    } catch {
+      showNotice(url);
+    }
+  }
+
+  function openShareTarget(postId: string, target: "whatsapp" | "facebook" | "x") {
+    const url = `${window.location.origin}/feed#post-${postId}`;
+    const message = "Check out this post on BharatGram!";
+    const shareUrl = target === "whatsapp"
+      ? `https://wa.me/?text=${encodeURIComponent(`${message} ${url}`)}`
+      : target === "facebook"
+        ? `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`
+        : `https://twitter.com/intent/tweet?text=${encodeURIComponent(message)}&url=${encodeURIComponent(url)}`;
+
+    window.open(shareUrl, "_blank", "noopener,noreferrer");
+    setShareMenuPostId(null);
   }
 
   function toggleComments(postId: string) {
@@ -1796,6 +1821,26 @@ export default function FeedPage() {
                     </svg>
                   </button>
                 </div>
+
+                {shareMenuPostId === post.id && (
+                  <div className="mx-3 mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:mx-4">
+                    <button type="button" onClick={() => shareWithDevice(post.id)} className="rounded-full bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200">
+                      More apps
+                    </button>
+                    <button type="button" onClick={() => openShareTarget(post.id, "whatsapp")} className="rounded-full bg-green-50 px-3 py-2 text-xs font-semibold text-green-700 hover:bg-green-100">
+                      WhatsApp
+                    </button>
+                    <button type="button" onClick={() => openShareTarget(post.id, "facebook")} className="rounded-full bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100">
+                      Facebook
+                    </button>
+                    <button type="button" onClick={() => openShareTarget(post.id, "x")} className="rounded-full bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-200">
+                      X
+                    </button>
+                    <button type="button" onClick={() => copyPostLink(post.id)} className="rounded-full bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200">
+                      Copy link
+                    </button>
+                  </div>
+                )}
 
                 {/* Keep view tracking active; its count is intentionally hidden for now. */}
                 <span className="hidden">
