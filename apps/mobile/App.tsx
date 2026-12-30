@@ -1,21 +1,23 @@
+import type { ComponentType } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   BackHandler,
   Linking,
   Platform,
-  StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import { StatusBar as ExpoStatusBar } from "expo-status-bar";
 import { WebView } from "react-native-webview";
 
+const WebsiteView = WebView as unknown as ComponentType<any>;
 const WEBSITE_URL = "https://www.thebharatgram.com";
 
 export default function App() {
-  const webViewRef = useRef<WebView>(null);
+  const webViewRef = useRef<any>(null);
   const [canGoBack, setCanGoBack] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -41,12 +43,7 @@ export default function App() {
   const handleShouldStartLoad = useCallback((request: { url: string }) => {
     const url = request.url;
 
-    if (/^(mailto|tel|sms):/i.test(url)) {
-      void Linking.openURL(url).catch(() => undefined);
-      return false;
-    }
-
-    if (/^intent:/i.test(url)) {
+    if (/^(mailto|tel|sms|intent):/i.test(url)) {
       void Linking.openURL(url).catch(() => undefined);
       return false;
     }
@@ -62,8 +59,8 @@ export default function App() {
 
   return (
     <View style={styles.screen}>
-      <StatusBar barStyle="dark-content" backgroundColor="#FFFDF8" />
-      <WebView
+      <ExpoStatusBar style="dark" />
+      <WebsiteView
         ref={webViewRef}
         source={{ uri: WEBSITE_URL }}
         style={styles.webView}
@@ -90,21 +87,15 @@ export default function App() {
           setLoading(false);
           setLoadError(true);
         }}
-        onHttpError={(event) => {
+        onHttpError={(event: { nativeEvent: { statusCode: number } }) => {
           if (event.nativeEvent.statusCode >= 500) {
             setLoading(false);
             setLoadError(true);
           }
         }}
-        onFileDownload={(event) => {
+        onFileDownload={(event: { nativeEvent: { downloadUrl: string } }) => {
           void Linking.openURL(event.nativeEvent.downloadUrl).catch(() => undefined);
         }}
-        startInLoadingState={false}
-        renderLoading={() => (
-          <View style={styles.loading}>
-            <ActivityIndicator size="large" color="#138A45" />
-          </View>
-        )}
       />
 
       {loading && (
@@ -142,20 +133,22 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "#FFFDF8",
   },
-  loading: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#FFFDF8",
-  },
   loadingOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "#FFFDF8",
   },
   errorOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 28,
