@@ -2432,15 +2432,6 @@ export default function FeedPage() {
               window.setTimeout(() => { fullscreenWheelLocked.current = false; }, 650);
             }}
           >
-            <button
-              type="button"
-              onClick={() => dismissHistoryOverlay("fullscreen-video", () => setFullscreenVideo(null))}
-              className="absolute left-4 top-4 z-30 flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-3xl text-white backdrop-blur-sm"
-              aria-label="Close video viewer"
-            >
-              ×
-            </button>
-
             <div className="relative flex h-full w-full items-center justify-center">
               <video
                 key={activeMedia.id}
