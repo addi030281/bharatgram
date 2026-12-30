@@ -1,0 +1,58 @@
+name: Build BharatGram Android test APK
+
+on:
+  push:
+    branches:
+      - "feature/native-mobile-foundation"
+    paths:
+      - "apps/mobile/**"
+      - ".github/workflows/mobile-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android-apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: https://pjoptcsgvrdiuertcgvw.supabase.co
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_AwSRIaSSNYmuvtTCPTVb3w_qyQLH9qT
+    steps:
+      - name: Check out mobile source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install JavaScript dependencies
+        run: npm install --no-audit --no-fund
+      - name: Validate TypeScript
+        run: npm run typecheck
+      - name: Generate native Android project
+        run: npx expo prebuild --platform android --non-interactive --no-install
+      - name: Build installable debug APK
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Publish public test APK download
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          APK="apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          TAG="bharatgram-mobile-test-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" "$APK" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "BharatGram Android Test Build #${GITHUB_RUN_NUMBER}" \
+            --notes "Installable Android debug APK for private product testing. This is a preview build, not a Play Store release." \
+            --prerelease
