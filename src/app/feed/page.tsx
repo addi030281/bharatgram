@@ -526,7 +526,11 @@ export default function FeedPage() {
         comments: mappedComments.filter(
           (comment) => comment.post_id === post.id
         ),
-        liked: postLikes.some((item) => item.user_id === currentUserId),
+        // A Dislike is the active visible reaction, but an earlier Like
+        // record is retained so one Dislike offsets exactly one displayed Like.
+        liked:
+          !postDislikes.some((item) => item.user_id === currentUserId) &&
+          postLikes.some((item) => item.user_id === currentUserId),
         disliked: postDislikes.some(
           (item) => item.user_id === currentUserId
         ),
@@ -1232,10 +1236,21 @@ export default function FeedPage() {
 
         if (error) throw error;
       } else {
-        const { error } = await supabase.from("post_likes").insert({
-          post_id: post.id,
-          user_id: userId,
-        });
+        // When switching from Dislike, remove that offset and ensure a Like
+        // record exists. Upsert avoids a duplicate if an earlier Like was kept.
+        if (wasDisliked) {
+          const { error: removeDislikeError } = await supabase
+            .from("post_dislikes")
+            .delete()
+            .eq("post_id", post.id)
+            .eq("user_id", userId);
+          if (removeDislikeError) throw removeDislikeError;
+        }
+
+        const { error } = await supabase.from("post_likes").upsert(
+          { post_id: post.id, user_id: userId },
+          { onConflict: "post_id,user_id", ignoreDuplicates: true }
+        );
 
         if (error) throw error;
       }
@@ -1265,12 +1280,11 @@ export default function FeedPage() {
 
     const wasDisliked = post.disliked;
     const wasLiked = post.liked;
-    // A new dislike offsets one displayed like. If this replaces the
-    // user's own Like, removing that Like and adding the Dislike is a
-    // two-point net-score change, matching the database's exclusive votes.
+    // Each Dislike offsets exactly one displayed Like. Keep any earlier
+    // Like row in storage; the Dislike becomes the active visible reaction.
     const optimisticLikes = Math.max(
       0,
-      post.likes + (wasDisliked ? 1 : wasLiked ? -2 : -1)
+      post.likes + (wasDisliked ? 1 : -1)
     );
     const optimisticDislikes = Math.max(
       0,
