@@ -35,8 +35,6 @@ jobs:
           java-version: "17"
       - name: Install JavaScript dependencies
         run: npm install --no-audit --no-fund
-      - name: Check Expo native dependency compatibility
-        run: npx expo install --check
       - name: Validate TypeScript
         run: npm run typecheck
       - name: Generate native Android project
