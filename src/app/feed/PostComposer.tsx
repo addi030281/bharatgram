@@ -76,7 +76,7 @@ export default function PostComposer({
   }, [cameraFacing, stopCamera]);
 
   useEffect(() => {
-    void startCamera();
+    if (media.length === 0) void startCamera();
   }, [startCamera, media.length]);
 
   useEffect(() => {
