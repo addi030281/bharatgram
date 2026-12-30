@@ -339,7 +339,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
             <video ref={cameraRef} autoPlay muted playsInline className="absolute inset-0 h-full w-full object-cover" />
             <div className="absolute left-4 right-4 top-[max(env(safe-area-inset-top),14px)] z-20 flex items-center justify-between">
               <button type="button" onClick={onClose} disabled={publishing || recording} aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-full bg-black/35 text-3xl backdrop-blur">×</button>
-              <button type="button" onClick={() => setCameraFacing((value) => value === "environment" ? "user" : "environment")} disabled={!!currentMedia} aria-label="Switch camera" className="flex h-11 w-11 items-center justify-center rounded-full bg-black/35 text-2xl backdrop-blur">↻</button>
+              <span className="h-11 w-11" />
             </div>
             {!cameraReady && (
               <div className="absolute inset-0 flex items-center justify-center px-8 text-center">
