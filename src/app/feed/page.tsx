@@ -1239,7 +1239,7 @@ export default function FeedPage() {
     const url = `${window.location.origin}/feed#post-${postId}`;
 
     if (!navigator.share) {
-      showNotice("Use one of the sharing apps below.");
+      showNotice("Your browser does not support the device share menu. Copy the post link to share it.");
       return;
     }
 
@@ -1268,18 +1268,6 @@ export default function FeedPage() {
     }
   }
 
-  function openShareTarget(postId: string, target: "whatsapp" | "facebook" | "x") {
-    const url = `${window.location.origin}/feed#post-${postId}`;
-    const message = "Check out this post on BharatGram!";
-    const shareUrl = target === "whatsapp"
-      ? `https://wa.me/?text=${encodeURIComponent(`${message} ${url}`)}`
-      : target === "facebook"
-        ? `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`
-        : `https://twitter.com/intent/tweet?text=${encodeURIComponent(message)}&url=${encodeURIComponent(url)}`;
-
-    window.open(shareUrl, "_blank", "noopener,noreferrer");
-    setShareMenuPostId(null);
-  }
 
   function toggleComments(postId: string) {
     setCommentOpen((current) =>
@@ -1823,21 +1811,55 @@ export default function FeedPage() {
                 </div>
 
                 {shareMenuPostId === post.id && (
-                  <div className="mx-3 mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:mx-4">
-                    <button type="button" onClick={() => shareWithDevice(post.id)} className="rounded-full bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200">
-                      More apps
+                  <div className="mx-3 mb-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:mx-4">
+                    <div className="mb-3 flex items-center justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-semibold text-slate-900">Share this post</p>
+                        <p className="mt-0.5 text-xs text-slate-500">Copy the link or choose an app on your device.</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShareMenuPostId(null)}
+                        aria-label="Close share options"
+                        className="rounded-full p-2 text-slate-500 transition hover:bg-slate-100"
+                      >
+                        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                          <path d="m18 6-12 12M6 6l12 12" />
+                        </svg>
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => copyPostLink(post.id)}
+                      className="flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-left transition hover:bg-slate-100"
+                    >
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-slate-700 shadow-sm">
+                        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M10 13a5 5 0 0 0 7.07 0l3-3A5 5 0 0 0 13 2.93l-1.72 1.72" />
+                          <path d="M14 11a5 5 0 0 0-7.07 0l-3 3A5 5 0 0 0 11 21.07l1.72-1.72" />
+                        </svg>
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-semibold text-slate-900">Copy link</span>
+                        <span className="block text-xs text-slate-500">Copy a direct link to this post</span>
+                      </span>
+                      <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-slate-400" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <rect x="8" y="8" width="12" height="12" rx="2" />
+                        <path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" />
+                      </svg>
                     </button>
-                    <button type="button" onClick={() => openShareTarget(post.id, "whatsapp")} className="rounded-full bg-green-50 px-3 py-2 text-xs font-semibold text-green-700 hover:bg-green-100">
-                      WhatsApp
-                    </button>
-                    <button type="button" onClick={() => openShareTarget(post.id, "facebook")} className="rounded-full bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100">
-                      Facebook
-                    </button>
-                    <button type="button" onClick={() => openShareTarget(post.id, "x")} className="rounded-full bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-200">
-                      X
-                    </button>
-                    <button type="button" onClick={() => copyPostLink(post.id)} className="rounded-full bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200">
-                      Copy link
+                    <button
+                      type="button"
+                      onClick={() => shareWithDevice(post.id)}
+                      className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
+                    >
+                      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <circle cx="18" cy="5" r="3" />
+                        <circle cx="6" cy="12" r="3" />
+                        <circle cx="18" cy="19" r="3" />
+                        <path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4" />
+                      </svg>
+                      Share with apps on this device
                     </button>
                   </div>
                 )}
