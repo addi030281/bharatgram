@@ -3,14 +3,13 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { supabase } from "@/lib/supabase";
 
-type PostMode = "photo" | "carousel" | "video";
 type CreateTab = "live" | "reel" | "story" | "post";
 
 type PostComposerProps = {
   userId: string;
   onClose: () => void;
   onPublished: () => Promise<void>;
-  initialMode?: PostMode;
+  initialMode?: "photo" | "carousel" | "video";
   onSelectStory?: () => void;
   onUnavailableMode?: (mode: "live" | "reel") => void;
 };
@@ -30,7 +29,7 @@ export default function PostComposer({
   onSelectStory,
   onUnavailableMode,
 }: PostComposerProps) {
-  const [mode, setMode] = useState<PostMode>(initialMode);
+
   const [activeTab, setActiveTab] = useState<CreateTab>("post");
   const [caption, setCaption] = useState("");
   const [media, setMedia] = useState<SelectedMedia[]>([]);
@@ -79,7 +78,7 @@ export default function PostComposer({
 
   useEffect(() => {
     void startCamera();
-  }, [startCamera]);
+  }, [startCamera, media.length]);
 
   useEffect(() => {
     return () => {
@@ -134,7 +133,6 @@ export default function PostComposer({
       combined.slice(MAX_CAROUSEL_ITEMS).forEach((item) => revokePreview(item.previewUrl));
       if (combined.length > MAX_CAROUSEL_ITEMS) setMessage("You can select up to 10 photos or videos.");
       const nextMode: PostMode = limited.length > 1 ? "carousel" : limited[0]?.file.type.startsWith("video/") ? "video" : "photo";
-      setMode(nextMode);
       setMessage("");
       return limited;
     });
@@ -158,7 +156,6 @@ export default function PostComposer({
       const file = new File([blob], `bharatgram-${Date.now()}.jpg`, { type: "image/jpeg" });
       setMedia((current) => {
         const next = [...current, makePreview(file)].slice(0, MAX_CAROUSEL_ITEMS);
-        setMode(next.length > 1 ? "carousel" : "photo");
         return next;
       });
       setMessage("");
@@ -170,7 +167,6 @@ export default function PostComposer({
       const item = current[index];
       if (item) revokePreview(item.previewUrl);
       const next = current.filter((_, currentIndex) => currentIndex !== index);
-      setMode(next.length > 1 ? "carousel" : next[0]?.file.type.startsWith("video/") ? "video" : "photo");
       return next;
     });
   }
@@ -261,9 +257,9 @@ export default function PostComposer({
         <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
           {selectedPreview ? (
             selectedPreview.file.type.startsWith("video/") ? (
-              <video key={selectedPreview.previewUrl} src={selectedPreview.previewUrl} controls playsInline className={`max-h-full max-w-full ${fitMode === "cover" ? "h-full w-full object-cover" : "object-contain"}`} />
+              <video key={selectedPreview.previewUrl} src={selectedPreview.previewUrl} controls playsInline className={`${expandedPreview ? "absolute inset-0 h-full w-full" : "max-h-full max-w-full"} ${fitMode === "cover" ? "object-cover" : "object-contain"}`} />
             ) : (
-              <img src={selectedPreview.previewUrl} alt="Selected post preview" className={`max-h-full max-w-full ${fitMode === "cover" ? "h-full w-full object-cover" : "object-contain"}`} />
+              <img src={selectedPreview.previewUrl} alt="Selected post preview" className={`${expandedPreview ? "absolute inset-0 h-full w-full" : "max-h-full max-w-full"} ${fitMode === "cover" ? "object-cover" : "object-contain"}`} />
             )
           ) : (
             <video ref={videoRef} autoPlay muted playsInline className="h-full w-full object-cover" />
