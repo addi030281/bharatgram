@@ -85,7 +85,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
   }, [cameraFacing, stopCamera]);
 
   useEffect(() => {
-    if (step === "camera" && media.length === 0) void startCamera();
+    if (step === "camera") void startCamera();
   }, [step, media.length, startCamera]);
 
   useEffect(() => {
@@ -139,7 +139,6 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
       if (activeTab !== "reel" && current.length + valid.length > MAX_ITEMS) setMessage("You can select up to 10 items.");
       return next;
     });
-    stopCamera();
     setMessage("");
   }
 
@@ -337,20 +336,12 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
       {step === "camera" ? (
         <div className="relative flex h-full w-full flex-col bg-black">
           <div className="relative min-h-0 flex-1 overflow-hidden bg-black">
-            {currentMedia ? (
-              currentMedia.file.type.startsWith("video/") ? (
-                <video key={currentMedia.previewUrl} src={currentMedia.previewUrl} controls playsInline className="absolute inset-0 h-full w-full object-contain" />
-              ) : (
-                <img src={currentMedia.previewUrl} alt="Selected photo" className="absolute inset-0 h-full w-full object-contain" style={{ filter: filterStyle }} />
-              )
-            ) : (
-              <video ref={cameraRef} autoPlay muted playsInline className="absolute inset-0 h-full w-full object-cover" />
-            )}
+            <video ref={cameraRef} autoPlay muted playsInline className="absolute inset-0 h-full w-full object-cover" />
             <div className="absolute left-4 right-4 top-[max(env(safe-area-inset-top),14px)] z-20 flex items-center justify-between">
               <button type="button" onClick={onClose} disabled={publishing || recording} aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-full bg-black/35 text-3xl backdrop-blur">×</button>
               <button type="button" onClick={() => setCameraFacing((value) => value === "environment" ? "user" : "environment")} disabled={!!currentMedia} aria-label="Switch camera" className="flex h-11 w-11 items-center justify-center rounded-full bg-black/35 text-2xl backdrop-blur">↻</button>
             </div>
-            {!cameraReady && !currentMedia && (
+            {!cameraReady && (
               <div className="absolute inset-0 flex items-center justify-center px-8 text-center">
                 <div><div className="mb-3 text-5xl">◉</div><p className="text-sm font-semibold">Opening camera…</p><p className="mt-2 text-xs text-white/60">{cameraError || "Allow camera access when your browser asks."}</p></div>
               </div>
@@ -360,7 +351,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
           </div>
 
           <div className="shrink-0 bg-black px-5 pb-[max(env(safe-area-inset-bottom),14px)] pt-3">
-            <div className="mb-3 flex items-center justify-center gap-8">
+            <div className="mb-2 flex items-center justify-center gap-8">
               <button type="button" onClick={() => fileInputRef.current?.click()} className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl border border-white/40 bg-white/10 text-2xl" aria-label="Open gallery">
                 {media[0] ? (media[0].file.type.startsWith("video/") ? <video src={media[0].previewUrl} className="h-full w-full object-cover" /> : <img src={media[0].previewUrl} alt="" className="h-full w-full object-cover" />) : "▧"}
               </button>
@@ -383,7 +374,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
                   }
                   if (recorderRef.current?.state === "recording") recorderRef.current.stop();
                 }}
-                disabled={!cameraReady || !!currentMedia || publishing}
+                disabled={!cameraReady || publishing}
                 aria-label="Tap to take a photo or hold to record a video"
                 className="flex h-[76px] w-[76px] touch-none items-center justify-center rounded-full border-[5px] border-white bg-transparent disabled:opacity-40"
               >
@@ -391,6 +382,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
               </button>
               <button type="button" onClick={() => setCameraFacing((value) => value === "environment" ? "user" : "environment")} disabled={!!currentMedia} aria-label="Flip camera" className="flex h-14 w-14 items-center justify-center rounded-full bg-white/10 text-2xl">↻</button>
             </div>
+            {media.length > 0 && <div className="mb-2 flex justify-center gap-1 overflow-x-auto">{media.map((item, index) => <button key={item.previewUrl} type="button" onClick={() => removeMedia(index)} className="relative h-9 w-9 shrink-0 overflow-hidden rounded-md border border-white/60">{item.file.type.startsWith("video/") ? <video src={item.previewUrl} className="h-full w-full object-cover" /> : <img src={item.previewUrl} alt="" className="h-full w-full object-cover" />}<span className="absolute right-0 top-0 bg-black/70 px-1 text-[8px]">×</span></button>)}</div>}
             <div className="mb-3 flex items-center justify-center gap-7">
               {(["post", "story", "reel", "live"] as CreateTab[]).map((tab) => (
                 <button key={tab} type="button" onClick={() => chooseTab(tab)} className={"text-[11px] font-extrabold tracking-[.12em] " + (activeTab === tab ? "text-yellow-300" : "text-white/65")}>
