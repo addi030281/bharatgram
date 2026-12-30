@@ -223,6 +223,16 @@ export default function FeedPage() {
   const [shareMenuPostId, setShareMenuPostId] = useState<string | null>(null);
   const [fullscreenVideo, setFullscreenVideo] = useState<{ postId: string; mediaId: string } | null>(null);
 
+  // Keep feed, full-screen and Story playback mutually exclusive.
+  const pauseOtherVideos = (activeVideo: HTMLVideoElement) => {
+    document.querySelectorAll("video").forEach((video) => {
+      if (video !== activeVideo && !video.paused) {
+        video.pause();
+      }
+    });
+  };
+
+
   useEffect(() => {
     if (!fullscreenVideo) return;
 
@@ -1721,7 +1731,11 @@ export default function FeedPage() {
                               autoPlay
                               playsInline
                               preload="metadata"
-                              onClick={() => setFullscreenVideo({ postId: post.id, mediaId: media.id })}
+                              onPlay={(event) => pauseOtherVideos(event.currentTarget)}
+                              onClick={() => {
+                                pauseOtherVideos(event.currentTarget);
+                                setFullscreenVideo({ postId: post.id, mediaId: media.id });
+                              }}
                               className="max-h-[680px] w-full cursor-pointer bg-black object-contain"
                               aria-label="Open video in full screen"
                             />
@@ -2325,6 +2339,7 @@ export default function FeedPage() {
                 controls
                 autoPlay
                 playsInline
+                onPlay={(event) => pauseOtherVideos(event.currentTarget)}
                 className="h-full w-full object-contain"
               />
 
@@ -2567,6 +2582,7 @@ export default function FeedPage() {
                   controls
                   autoPlay
                   playsInline
+                  onPlay={(event) => pauseOtherVideos(event.currentTarget)}
                 />
               ) : (
                 <div className="px-6 text-center text-sm text-white/70">
