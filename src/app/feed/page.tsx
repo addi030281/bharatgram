@@ -1193,10 +1193,21 @@ export default function FeedPage() {
   async function toggleLike(post: Post) {
     if (!userId || busyPost) return;
 
+    const wasLiked = post.liked;
+    const optimisticLikes = Math.max(0, post.likes + (wasLiked ? -1 : 1));
+
+    // Update the feed and any open full-screen viewer immediately.
+    setPosts((current) =>
+      current.map((item) =>
+        item.id === post.id
+          ? { ...item, liked: !wasLiked, likes: optimisticLikes }
+          : item
+      )
+    );
     setBusyPost(post.id);
 
     try {
-      if (post.liked) {
+      if (wasLiked) {
         const { error } = await supabase
           .from("post_likes")
           .delete()
@@ -1212,10 +1223,15 @@ export default function FeedPage() {
 
         if (error) throw error;
       }
-
-      await refreshFeed(userId);
     } catch (error) {
       console.error("Like error:", error);
+      setPosts((current) =>
+        current.map((item) =>
+          item.id === post.id
+            ? { ...item, liked: wasLiked, likes: post.likes }
+            : item
+        )
+      );
       showNotice("Unable to update your like. Please try again.");
     } finally {
       setBusyPost("");
@@ -1225,10 +1241,21 @@ export default function FeedPage() {
   async function toggleDislike(post: Post) {
     if (!userId || busyPost) return;
 
+    const wasDisliked = post.disliked;
+    const optimisticDislikes = Math.max(0, post.dislikes + (wasDisliked ? -1 : 1));
+
+    // Update the feed and any open full-screen viewer immediately.
+    setPosts((current) =>
+      current.map((item) =>
+        item.id === post.id
+          ? { ...item, disliked: !wasDisliked, dislikes: optimisticDislikes }
+          : item
+      )
+    );
     setBusyPost(post.id);
 
     try {
-      if (post.disliked) {
+      if (wasDisliked) {
         const { error } = await supabase
           .from("post_dislikes")
           .delete()
@@ -1244,10 +1271,15 @@ export default function FeedPage() {
 
         if (error) throw error;
       }
-
-      await refreshFeed(userId);
     } catch (error) {
       console.error("Dislike error:", error);
+      setPosts((current) =>
+        current.map((item) =>
+          item.id === post.id
+            ? { ...item, disliked: wasDisliked, dislikes: post.dislikes }
+            : item
+        )
+      );
       showNotice("Unable to update your dislike. Please try again.");
     } finally {
       setBusyPost("");
