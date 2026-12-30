@@ -1958,7 +1958,8 @@ export default function FeedPage() {
                       {post.media.map((media) => (
                         <div
                           key={media.id}
-                          className="flex w-full min-w-full snap-center items-center justify-center"
+                          className="relative flex w-full min-w-full snap-center items-center justify-center"
+                          style={{ aspectRatio: post.editorSettings.ratio === "square" ? "1 / 1" : post.editorSettings.ratio === "portrait" ? "4 / 5" : post.editorSettings.ratio === "landscape" ? "1.91 / 1" : undefined, maxHeight: "680px" }}
                         >
                           {media.media_type === "video" ? (
                             <video
