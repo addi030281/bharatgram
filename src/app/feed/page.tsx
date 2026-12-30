@@ -1732,7 +1732,7 @@ export default function FeedPage() {
                               playsInline
                               preload="metadata"
                               onPlay={(event) => pauseOtherVideos(event.currentTarget)}
-                              onClick={() => {
+                              onClick={(event) => {
                                 pauseOtherVideos(event.currentTarget);
                                 setFullscreenVideo({ postId: post.id, mediaId: media.id });
                               }}
