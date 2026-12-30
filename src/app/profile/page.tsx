@@ -154,7 +154,7 @@ export default function ProfilePage() {
           .order("created_at", { ascending: false });
 
         if (tab === "Reels") {
-          postQuery = postQuery.eq("post_type", "video");
+          postQuery = postQuery.in("post_type", ["video", "reel"]);
         }
       }
 
@@ -1093,7 +1093,7 @@ export default function ProfilePage() {
                 const firstMedia = post.media[0];
                 const isVideo =
                   firstMedia?.media_type === "video" ||
-                  post.post_type === "video";
+                  (post.post_type === "video" || post.post_type === "reel");
                 const isCarousel =
                   post.post_type === "carousel" || post.media.length > 1;
 
