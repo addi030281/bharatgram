@@ -1798,7 +1798,8 @@ export default function FeedPage() {
                               onPlay={(event) => pauseOtherVideos(event.currentTarget)}
                               onClick={(event) => {
                                 pauseOtherVideos(event.currentTarget);
-                                openHistoryOverlay("fullscreen-video");\n                                setFullscreenVideo({ postId: post.id, mediaId: media.id });
+                                openHistoryOverlay("fullscreen-video");
+                                setFullscreenVideo({ postId: post.id, mediaId: media.id });
                               }}
                               className="max-h-[680px] w-full cursor-pointer bg-black object-contain"
                               aria-label="Open video in full screen"
