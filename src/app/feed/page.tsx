@@ -248,7 +248,7 @@ export default function FeedPage() {
     const { data: postRows, error: postError } = await supabase
       .from("posts")
       .select("id, user_id, post_type, content, created_at")
-      .in("post_type", ["photo", "carousel", "video"])
+      .in("post_type", ["text", "photo", "carousel", "video"])
       .order("created_at", { ascending: false });
 
     if (postError) throw postError;
