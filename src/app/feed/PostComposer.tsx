@@ -26,6 +26,9 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
   const [step, setStep] = useState<"camera" | "edit">("camera");
   const [media, setMedia] = useState<SelectedMedia[]>([]);
   const [caption, setCaption] = useState("");
+  const [audioFile, setAudioFile] = useState<File | null>(null);
+  const [overlayFile, setOverlayFile] = useState<File | null>(null);
+  const [overlayPreview, setOverlayPreview] = useState("");
   const [overlayText, setOverlayText] = useState("");
   const [filter, setFilter] = useState<FilterName>("normal");
   const [ratio, setRatio] = useState<RatioName>("original");
@@ -45,6 +48,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
   const longPressRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const overlayInputRef = useRef<HTMLInputElement>(null);
+  const audioInputRef = useRef<HTMLInputElement>(null);
   const previewUrlsRef = useRef<string[]>([]);
 
   const stopCamera = useCallback(() => {
@@ -266,6 +270,8 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
     setPublishing(true);
     setMessage("");
     const uploaded: string[] = [];
+    let audioPath: string | null = null;
+    let overlayPath: string | null = null;
     let postId = "";
     try {
       const folder = crypto.randomUUID();
@@ -277,11 +283,26 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
         if (error) throw error;
         uploaded.push(path);
       }
+      if (audioFile) {
+        audioPath = userId + "/" + folder + "/audio-" + audioFile.name.replace(/[^\\w.-]+/g, "_");
+        const { error } = await supabase.storage.from("posts").upload(audioPath, audioFile, { contentType: audioFile.type, upsert: false });
+        if (error) throw error;
+        uploaded.push(audioPath);
+      }
+      if (overlayFile) {
+        overlayPath = userId + "/" + folder + "/overlay-" + overlayFile.name.replace(/[^\\w.-]+/g, "_");
+        const { error } = await supabase.storage.from("posts").upload(overlayPath, overlayFile, { contentType: overlayFile.type, upsert: false });
+        if (error) throw error;
+        uploaded.push(overlayPath);
+      }
       const postType = activeTab === "reel" ? "reel" : media.length > 1 ? "carousel" : media[0].file.type.startsWith("video/") ? "video" : "photo";
       const { data: post, error: postError } = await supabase.from("posts").insert({
         user_id: userId,
         post_type: postType,
         content: caption.trim() || null,
+        audio_storage_path: audioPath,
+        overlay_storage_path: overlayPath,
+        editor_settings: { filter, ratio, fitMode, overlayText },
       }).select("id").single();
       if (postError) throw postError;
       postId = post.id;
@@ -382,13 +403,19 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
             <div className="mx-auto flex w-full max-w-md flex-col gap-4">
               <div className={"relative mx-auto flex w-full max-w-sm items-center justify-center overflow-hidden rounded-xl bg-black " + ratioClass} style={{ filter: filterStyle, maxHeight: "52vh" }}>
                 {currentMedia?.file.type.startsWith("video/") ? <video src={currentMedia.previewUrl} controls playsInline className="max-h-[52vh] w-full object-contain" /> : currentMedia ? <img src={currentMedia.previewUrl} alt="Edited media preview" className={"max-h-[52vh] w-full " + (fitMode === "cover" ? "object-cover" : "object-contain")} /> : null}
+                {overlayPreview && <img src={overlayPreview} alt="Image overlay" className="pointer-events-none absolute inset-1/4 h-1/2 w-1/2 object-contain drop-shadow-lg" />}
                 {overlayText && <span className="pointer-events-none absolute bottom-8 left-3 right-3 text-center text-2xl font-black text-white drop-shadow-[0_2px_5px_rgba(0,0,0,.9)]">{overlayText}</span>}
               </div>
               {media.length > 1 && <div className="flex gap-2 overflow-x-auto">{media.map((item, index) => <button key={item.previewUrl} type="button" onClick={() => setMedia((current) => [...current.slice(0, index), ...current.slice(index + 1), current[index]])} className="h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-white/30">{item.file.type.startsWith("video/") ? <video src={item.previewUrl} className="h-full w-full object-cover" /> : <img src={item.previewUrl} alt="" className="h-full w-full object-cover" />}</button>)}</div>}
               <div className="grid grid-cols-4 gap-2">
                 {(["text", "filters", "ratio", "editor"] as const).map((tool) => <button key={tool} type="button" onClick={() => setEditorTool((current) => current === tool ? null : tool)} className={"rounded-xl px-2 py-3 text-xs font-bold capitalize " + (editorTool === tool ? "bg-white text-black" : "bg-white/10 text-white")}>{tool}</button>)}
                 <button type="button" onClick={() => fileInputRef.current?.click()} className="rounded-xl bg-white/10 px-2 py-3 text-xs font-bold">Add media</button>
+                <button type="button" onClick={() => audioInputRef.current?.click()} className="rounded-xl bg-white/10 px-2 py-3 text-xs font-bold">Audio</button>
+                <button type="button" onClick={() => overlayInputRef.current?.click()} className="rounded-xl bg-white/10 px-2 py-3 text-xs font-bold">Overlay image</button>
+                <input ref={audioInputRef} type="file" accept="audio/*" className="hidden" onChange={(event) => { const file = event.target.files?.[0] || null; if (file && file.size <= MAX_FILE_SIZE) setAudioFile(file); else if (file) setMessage("Audio files must be 50 MB or smaller."); event.target.value = ""; }} />
+                <input ref={overlayInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(event) => { const file = event.target.files?.[0] || null; if (file) { if (overlayPreview) revokePreview(overlayPreview); const url = URL.createObjectURL(file); previewUrlsRef.current.push(url); setOverlayPreview(url); setOverlayFile(file); } event.target.value = ""; }} />
               </div>
+              {(audioFile || overlayFile) && <div className="flex flex-wrap gap-2 text-[11px] text-white/65">{audioFile && <span className="rounded-full bg-white/10 px-3 py-1">♫ {audioFile.name}</span>}{overlayFile && <span className="rounded-full bg-white/10 px-3 py-1">▧ {overlayFile.name}</span>}</div>}
               {editorTool === "text" && <input value={overlayText} onChange={(event) => setOverlayText(event.target.value)} placeholder="Add text over your photo or video" className="w-full rounded-xl border border-white/20 bg-white/10 px-3 py-3 text-sm text-white outline-none" />}
               {editorTool === "filters" && <div className="flex flex-wrap gap-2">{(["normal", "warm", "mono", "vivid"] as FilterName[]).map((value) => <button key={value} type="button" onClick={() => setFilter(value)} className={"rounded-full px-4 py-2 text-xs font-semibold capitalize " + (filter === value ? "bg-white text-black" : "bg-white/10")}>{value}</button>)}</div>}
               {editorTool === "ratio" && <div className="flex flex-wrap gap-2">{(["original", "square", "portrait", "landscape"] as RatioName[]).map((value) => <button key={value} type="button" onClick={() => setRatio(value)} className={"rounded-full px-3 py-2 text-xs font-semibold capitalize " + (ratio === value ? "bg-white text-black" : "bg-white/10")}>{value}</button>)}</div>}
