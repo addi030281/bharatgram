@@ -1866,7 +1866,6 @@ export default function FeedPage() {
           {composerOpen && userId && (
             <PostComposer
               userId={userId}
-              initialMode={composerMode}
               onClose={() => setComposerOpen(false)}
               onSelectStory={() => {
                 setComposerOpen(false);
