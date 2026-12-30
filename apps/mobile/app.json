@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "BharatGram",
+    "slug": "bharatgram",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "scheme": "bharatgram",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.thebharatgram.app"
+    },
+    "android": {
+      "package": "com.thebharatgram.app",
+      "edgeToEdgeEnabled": true
+    },
+    "plugins": [],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}
