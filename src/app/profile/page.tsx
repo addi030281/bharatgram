@@ -58,6 +58,7 @@ const TABS = ["Posts", "Reels", "Saved"] as const;
 type ProfileTab = (typeof TABS)[number];
 
 export default function ProfilePage() {
+  const [profileHeaderMenuOpen, setProfileHeaderMenuOpen] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -716,17 +717,26 @@ export default function ProfilePage() {
   return (
     <main className="min-h-screen pb-24 text-slate-900 lg:pb-8">
       <header className="sticky top-0 z-40 border-b border-white/60 bg-white/85 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 lg:px-8">
-          <Link href="/feed" className="text-2xl font-black tracking-tight">
-            <span className="text-orange-600">Bharat</span>
-            <span className="text-green-700">Gram</span>
-          </Link>
-          <Link
-            href="/feed"
-            className="rounded-full bg-green-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-green-800"
-          >
-            Back to Feed
-          </Link>
+        <div className="mx-auto grid h-14 max-w-7xl grid-cols-3 items-center px-4 lg:h-16 lg:px-8">
+          <div className="flex items-center justify-start">
+            <Link href="/feed" aria-label="Create" className="flex h-9 w-9 items-center justify-center rounded-full text-3xl font-light text-slate-900">+</Link>
+          </div>
+          <div className="relative flex items-center justify-center">
+            <button type="button" onClick={() => setProfileHeaderMenuOpen((open) => !open)} aria-expanded={profileHeaderMenuOpen} className="flex items-center gap-1 whitespace-nowrap text-xl font-black tracking-tight">
+              <span><span className="text-orange-600">Bharat</span><span className="text-green-700">Gram</span></span>
+              <span className="text-sm text-slate-700">⌄</span>
+            </button>
+            {profileHeaderMenuOpen && (
+              <div className="absolute left-1/2 top-full z-50 mt-3 w-48 -translate-x-1/2 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+                <Link href="/feed" onClick={() => setProfileHeaderMenuOpen(false)} className="block rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Feed</Link>
+                <Link href="/profile" onClick={() => setProfileHeaderMenuOpen(false)} className="block rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Profile</Link>
+              </div>
+            )}
+          </div>
+          <div className="flex items-center justify-end gap-3">
+            <button type="button" aria-label="Menu" onClick={() => setProfileHeaderMenuOpen((open) => !open)} className="text-[23px] leading-none text-slate-800">☰</button>
+            <button type="button" aria-label="Settings" onClick={() => showMessage("Profile settings will be available here soon.")} className="text-[23px] leading-none text-slate-800">⚙</button>
+          </div>
         </div>
       </header>
 
@@ -1180,27 +1190,17 @@ export default function ProfilePage() {
         </footer>
       </div>
 
-      <nav className="fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t border-white/70 bg-white/95 px-2 py-2 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] backdrop-blur-xl lg:hidden">
-        {[
-          ["⌂", "Home", "/feed"],
-          ["⌕", "Explore", "/feed"],
-          ["＋", "Create", "/feed"],
-          ["▣", "Reels", "/feed"],
-          ["♙", "Profile", "/profile"],
-        ].map(([icon, label, href]) => (
-          <Link
-            key={label}
-            href={href}
-            className={`flex min-w-0 flex-col items-center gap-1 px-3 py-1 text-xs font-semibold ${
-              label === "Profile" ? "text-green-800" : "text-slate-600"
-            }`}
-          >
-            <span className="text-2xl leading-7">{icon}</span>
-            <span>{label}</span>
-          </Link>
-        ))}
+      <nav className="fixed bottom-0 left-0 right-0 z-40 flex h-[58px] items-center justify-around border-t border-white/70 bg-white/95 px-2 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] backdrop-blur-xl lg:hidden" aria-label="Mobile navigation">
+        <Link href="/feed" aria-label="Home" className="flex h-full min-w-0 flex-1 items-center justify-center text-slate-800"><span className="text-[27px] leading-none">⌂</span></Link>
+        <Link href="/feed?open=reels" aria-label="Reels" className="flex h-full min-w-0 flex-1 items-center justify-center text-slate-800"><span className="text-[25px] leading-none">▣</span></Link>
+        <Link href="/messages" aria-label="Messages" className="flex h-full min-w-0 flex-1 items-center justify-center text-slate-800"><span className="text-[25px] leading-none">✉</span></Link>
+        <Link href="/search" aria-label="Search" className="flex h-full min-w-0 flex-1 items-center justify-center text-slate-800"><span className="text-[27px] leading-none">⌕</span></Link>
+        <Link href="/profile" aria-label="Profile" className="flex h-full min-w-0 flex-1 items-center justify-center">
+          <span className="flex h-7 w-7 items-center justify-center overflow-hidden rounded-full border-2 border-slate-800 bg-gradient-to-br from-orange-400 via-white to-green-500 text-xs font-bold text-slate-800">
+            {profile?.avatar_url ? <img src={profile.avatar_url} alt="" className="h-full w-full object-cover" /> : "●"}
+          </span>
+        </Link>
       </nav>
-
       {viewerPost && selectedPostIndex !== null && (
         <ProfilePostViewer
           post={viewerPost}

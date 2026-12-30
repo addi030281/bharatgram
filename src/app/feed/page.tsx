@@ -178,6 +178,30 @@ export default function FeedPage() {
   const router = useRouter();
 
   const [posts, setPosts] = useState<Post[]>([]);
+  const [feedTab, setFeedTab] = useState<"following" | "favorites">("following");
+  const [feedMenuOpen, setFeedMenuOpen] = useState(false);
+  const feedMenuRef = useRef<HTMLDivElement>(null);
+  const [followingUserIds, setFollowingUserIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!feedMenuOpen) return;
+
+    const closeOnOutsidePress = (event: PointerEvent) => {
+      if (feedMenuRef.current && !feedMenuRef.current.contains(event.target as Node)) {
+        setFeedMenuOpen(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setFeedMenuOpen(false);
+    };
+
+    document.addEventListener("pointerdown", closeOnOutsidePress);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsidePress);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [feedMenuOpen]);
   const [stories, setStories] = useState<StoryGroup[]>([]);
   const [viewedStoryIds, setViewedStoryIds] = useState<string[]>([]);
   const trackedStoryImpressions = useRef(new Set<string>());
@@ -196,6 +220,111 @@ export default function FeedPage() {
 
   const [commentText, setCommentText] = useState<Record<string, string>>({});
   const [commentOpen, setCommentOpen] = useState<string[]>([]);
+  const [shareMenuPostId, setShareMenuPostId] = useState<string | null>(null);
+  const [fullscreenVideo, setFullscreenVideo] = useState<{ postId: string; mediaId: string } | null>(null);
+  const [fullscreenVideoQueue, setFullscreenVideoQueue] = useState<Array<{ postId: string; mediaId: string }>>([]);
+  const fullscreenTouchStartY = useRef<number | null>(null);
+  const fullscreenWheelLocked = useRef(false);
+
+  // Make feed overlays part of browser history so the phone's Back button
+  // dismisses the active overlay before leaving the current page.
+  const overlayHistoryStack = useRef<string[]>([]);
+
+  function openHistoryOverlay(key: string) {
+    const state = {
+      ...(window.history.state || {}),
+      __bharatgramOverlay: key,
+      __bharatgramScrollY: window.scrollY,
+    };
+    window.history.pushState(state, "", window.location.href);
+    overlayHistoryStack.current.push(key);
+  }
+
+  function dismissHistoryOverlay(key: string, fallback: () => void) {
+    if (overlayHistoryStack.current.at(-1) === key) {
+      window.history.back();
+    } else {
+      fallback();
+    }
+  }
+
+
+
+  function openFullscreenVideo(postId: string, mediaId: string) {
+    const videos = posts.flatMap((post) =>
+      post.media.filter((media) => media.media_type === "video").map((media) => ({ postId: post.id, mediaId: media.id }))
+    );
+    const remaining = videos.filter((item) => item.postId !== postId || item.mediaId !== mediaId);
+    for (let index = remaining.length - 1; index > 0; index -= 1) {
+      const swapIndex = Math.floor(Math.random() * (index + 1));
+      [remaining[index], remaining[swapIndex]] = [remaining[swapIndex], remaining[index]];
+    }
+    setFullscreenVideoQueue([{ postId, mediaId }, ...remaining]);
+    setFullscreenVideo({ postId, mediaId });
+  }
+
+  useEffect(() => {
+    if (typeof window === "undefined" || posts.length === 0) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("open") !== "reels") return;
+    url.searchParams.delete("open");
+    window.history.replaceState(window.history.state, "", url.toString());
+    const videos = posts.flatMap((post) =>
+      post.media
+        .filter((media) => media.media_type === "video")
+        .map((media) => ({ postId: post.id, mediaId: media.id }))
+    );
+    if (videos.length === 0) {
+      showNotice("No videos are available yet. Check back soon!");
+      return;
+    }
+    const selected = videos[Math.floor(Math.random() * videos.length)];
+    openFullscreenVideo(selected.postId, selected.mediaId);
+  }, [posts]);
+
+  function moveFullscreenVideo(direction: 1 | -1) {
+    if (!fullscreenVideo || fullscreenVideoQueue.length < 2) return;
+    const currentIndex = fullscreenVideoQueue.findIndex((item) => item.postId === fullscreenVideo.postId && item.mediaId === fullscreenVideo.mediaId);
+    const nextIndex = currentIndex + direction;
+    if (currentIndex < 0 || nextIndex < 0 || nextIndex >= fullscreenVideoQueue.length) return;
+    setFullscreenVideo(fullscreenVideoQueue[nextIndex]);
+  }
+
+  function handleFullscreenTouchEnd(event: React.TouchEvent<HTMLDivElement>) {
+    const startY = fullscreenTouchStartY.current;
+    fullscreenTouchStartY.current = null;
+    if (startY === null) return;
+    const target = event.target as HTMLElement;
+    if (target.closest("button, a, input, textarea, [role=slider]")) return;
+    const distance = startY - event.changedTouches[0].clientY;
+    if (Math.abs(distance) < 55) return;
+    moveFullscreenVideo(distance > 0 ? 1 : -1);
+  }
+  // Keep feed, full-screen and Story playback mutually exclusive.
+  const pauseOtherVideos = (activeVideo: HTMLVideoElement) => {
+    document.querySelectorAll("video").forEach((video) => {
+      if (video !== activeVideo && !video.paused) {
+        video.pause();
+      }
+    });
+  };
+
+
+  useEffect(() => {
+    if (!fullscreenVideo) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") dismissHistoryOverlay("fullscreen-video", () => setFullscreenVideo(null));
+    };
+    document.addEventListener("keydown", closeOnEscape);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [fullscreenVideo]);
 
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
@@ -214,6 +343,40 @@ export default function FeedPage() {
   const [activeStoryIndex, setActiveStoryIndex] = useState(0);
   const [activeMediaIndex, setActiveMediaIndex] = useState(0);
 
+  useEffect(() => {
+    const handleOverlayBack = (event: PopStateEvent) => {
+      const activeKey = overlayHistoryStack.current.at(-1);
+      // Moving forward/backward between route entries must not dismiss an
+      // overlay that is already the destination entry.
+      if (!activeKey || event.state?.__bharatgramOverlay === activeKey) return;
+
+      overlayHistoryStack.current.pop();
+
+      if (activeKey === "fullscreen-video") {
+        setFullscreenVideo(null);
+      } else if (activeKey === "story-viewer") {
+        const story = getCurrentStory();
+        if (story) void recordStoryEvent(story, "story_exit");
+        setActiveStoryGroup(null);
+        setActiveStoryIndex(0);
+        setActiveMediaIndex(0);
+      } else if (activeKey.startsWith("comments:")) {
+        const postId = activeKey.slice("comments:".length);
+        setCommentOpen((current) => current.filter((id) => id !== postId));
+      } else if (activeKey.startsWith("share:")) {
+        setShareMenuPostId(null);
+      }
+
+      const restoreY = Number(event.state?.__bharatgramScrollY);
+      if (Number.isFinite(restoreY)) {
+        window.requestAnimationFrame(() => window.scrollTo(0, restoreY));
+      }
+    };
+
+    window.addEventListener("popstate", handleOverlayBack);
+    return () => window.removeEventListener("popstate", handleOverlayBack);
+  }, [stories, activeStoryGroup, activeStoryIndex, userId]);
+
   const showNotice = useCallback((message: string) => {
     setNotice(message);
     window.setTimeout(() => setNotice(""), 3500);
@@ -223,12 +386,20 @@ export default function FeedPage() {
     const { data: postRows, error: postError } = await supabase
       .from("posts")
       .select("id, user_id, post_type, content, created_at")
-      .in("post_type", ["photo", "carousel", "video"])
+      .in("post_type", ["text", "photo", "carousel", "video"])
       .order("created_at", { ascending: false });
 
     if (postError) throw postError;
 
     const rows = postRows || [];
+
+    const { data: followingRows, error: followingError } = await supabase
+      .from("follows")
+      .select("following_id")
+      .eq("follower_id", currentUserId);
+
+    if (followingError) throw followingError;
+    setFollowingUserIds((followingRows || []).map((row) => row.following_id));
 
     if (rows.length === 0) {
       setPosts([]);
@@ -368,13 +539,17 @@ export default function FeedPage() {
         authorName: author?.full_name || "BharatGram Member",
         username: author?.username || "member",
         avatarUrl: author?.avatar_url || "",
-        likes: postLikes.length,
+        likes: Math.max(0, postLikes.length - postDislikes.length),
         dislikes: postDislikes.length,
         reshares: postReshares.length,
         comments: mappedComments.filter(
           (comment) => comment.post_id === post.id
         ),
-        liked: postLikes.some((item) => item.user_id === currentUserId),
+        // A Dislike is the active visible reaction, but an earlier Like
+        // record is retained so one Dislike offsets exactly one displayed Like.
+        liked:
+          !postDislikes.some((item) => item.user_id === currentUserId) &&
+          postLikes.some((item) => item.user_id === currentUserId),
         disliked: postDislikes.some(
           (item) => item.user_id === currentUserId
         ),
@@ -485,6 +660,11 @@ export default function FeedPage() {
           story.story_type === "text"
             ? Boolean(story.text_content?.trim())
             : story.media.length > 0
+        )
+        .filter(
+          (story) =>
+            story.user_id === userId ||
+            followingUserIds.includes(story.user_id)
         );
 
       const grouped = new Map<string, StoryGroup>();
@@ -525,7 +705,7 @@ export default function FeedPage() {
     } finally {
       setStoryLoading(false);
     }
-  }, [userId]);
+  }, [userId, followingUserIds]);
 
   useEffect(() => {
     let active = true;
@@ -860,6 +1040,7 @@ export default function FeedPage() {
   }
 
   function openStoryViewer(groupIndex: number) {
+    openHistoryOverlay("story-viewer");
     setActiveStoryGroup(groupIndex);
     setActiveStoryIndex(0);
     setActiveMediaIndex(0);
@@ -890,15 +1071,13 @@ export default function FeedPage() {
   }
 
   function closeStoryViewer(recordExit = true) {
-    const story = getCurrentStory();
-
-    if (recordExit && story) {
-      void recordStoryEvent(story, "story_exit");
-    }
-
-    setActiveStoryGroup(null);
-    setActiveStoryIndex(0);
-    setActiveMediaIndex(0);
+    dismissHistoryOverlay("story-viewer", () => {
+      const story = getCurrentStory();
+      if (recordExit && story) void recordStoryEvent(story, "story_exit");
+      setActiveStoryGroup(null);
+      setActiveStoryIndex(0);
+      setActiveMediaIndex(0);
+    });
   }
 
   function nextStory() {
@@ -1037,10 +1216,37 @@ export default function FeedPage() {
   async function toggleLike(post: Post) {
     if (!userId || busyPost) return;
 
+    const wasLiked = post.liked;
+    const wasDisliked = post.disliked;
+    // Likes show the net score: each dislike offsets one like. Switching
+    // from Dislike to Like therefore reverses the dislike and adds a like.
+    const optimisticLikes = Math.max(
+      0,
+      post.likes + (wasLiked ? -1 : wasDisliked ? 2 : 1)
+    );
+    const optimisticDislikes = Math.max(
+      0,
+      post.dislikes - (wasDisliked ? 1 : 0)
+    );
+
+    // Update the feed and any open full-screen viewer immediately.
+    setPosts((current) =>
+      current.map((item) =>
+        item.id === post.id
+          ? {
+              ...item,
+              liked: !wasLiked,
+              disliked: wasDisliked ? false : item.disliked,
+              likes: optimisticLikes,
+              dislikes: optimisticDislikes,
+            }
+          : item
+      )
+    );
     setBusyPost(post.id);
 
     try {
-      if (post.liked) {
+      if (wasLiked) {
         const { error } = await supabase
           .from("post_likes")
           .delete()
@@ -1049,17 +1255,39 @@ export default function FeedPage() {
 
         if (error) throw error;
       } else {
-        const { error } = await supabase.from("post_likes").insert({
-          post_id: post.id,
-          user_id: userId,
-        });
+        // When switching from Dislike, remove that offset and ensure a Like
+        // record exists. Upsert avoids a duplicate if an earlier Like was kept.
+        if (wasDisliked) {
+          const { error: removeDislikeError } = await supabase
+            .from("post_dislikes")
+            .delete()
+            .eq("post_id", post.id)
+            .eq("user_id", userId);
+          if (removeDislikeError) throw removeDislikeError;
+        }
+
+        const { error } = await supabase.from("post_likes").upsert(
+          { post_id: post.id, user_id: userId },
+          { onConflict: "post_id,user_id", ignoreDuplicates: true }
+        );
 
         if (error) throw error;
       }
-
-      await refreshFeed(userId);
     } catch (error) {
       console.error("Like error:", error);
+      setPosts((current) =>
+        current.map((item) =>
+          item.id === post.id
+            ? {
+                ...item,
+                liked: wasLiked,
+                disliked: wasDisliked,
+                likes: post.likes,
+                dislikes: post.dislikes,
+              }
+            : item
+        )
+      );
       showNotice("Unable to update your like. Please try again.");
     } finally {
       setBusyPost("");
@@ -1069,10 +1297,37 @@ export default function FeedPage() {
   async function toggleDislike(post: Post) {
     if (!userId || busyPost) return;
 
+    const wasDisliked = post.disliked;
+    const wasLiked = post.liked;
+    // Each Dislike offsets exactly one displayed Like. Keep any earlier
+    // Like row in storage; the Dislike becomes the active visible reaction.
+    const optimisticLikes = Math.max(
+      0,
+      post.likes + (wasDisliked ? 1 : -1)
+    );
+    const optimisticDislikes = Math.max(
+      0,
+      post.dislikes + (wasDisliked ? -1 : 1)
+    );
+
+    // Update the feed and any open full-screen viewer immediately.
+    setPosts((current) =>
+      current.map((item) =>
+        item.id === post.id
+          ? {
+              ...item,
+              liked: wasLiked ? false : item.liked,
+              disliked: !wasDisliked,
+              likes: optimisticLikes,
+              dislikes: optimisticDislikes,
+            }
+          : item
+      )
+    );
     setBusyPost(post.id);
 
     try {
-      if (post.disliked) {
+      if (wasDisliked) {
         const { error } = await supabase
           .from("post_dislikes")
           .delete()
@@ -1088,10 +1343,21 @@ export default function FeedPage() {
 
         if (error) throw error;
       }
-
-      await refreshFeed(userId);
     } catch (error) {
       console.error("Dislike error:", error);
+      setPosts((current) =>
+        current.map((item) =>
+          item.id === post.id
+            ? {
+                ...item,
+                liked: wasLiked,
+                disliked: wasDisliked,
+                likes: post.likes,
+                dislikes: post.dislikes,
+              }
+            : item
+        )
+      );
       showNotice("Unable to update your dislike. Please try again.");
     } finally {
       setBusyPost("");
@@ -1193,38 +1459,59 @@ export default function FeedPage() {
     }
   }
 
-  async function sharePost(postId: string) {
+  function sharePost(postId: string) {
+    if (shareMenuPostId === postId) {
+      dismissHistoryOverlay(`share:${postId}`, () => setShareMenuPostId(null));
+      return;
+    }
+    if (shareMenuPostId) dismissHistoryOverlay(`share:${shareMenuPostId}`, () => setShareMenuPostId(null));
+    openHistoryOverlay(`share:${postId}`);
+    setShareMenuPostId(postId);
+  }
+
+  async function shareWithDevice(postId: string) {
     const url = `${window.location.origin}/feed#post-${postId}`;
 
-    try {
-      if (navigator.share) {
-        await navigator.share({
-          title: "BharatGram",
-          text: "Check out this post on BharatGram!",
-          url,
-        });
-      } else {
-        await navigator.clipboard.writeText(url);
-        showNotice("Post link copied!");
-      }
-    } catch (error) {
-      if (error instanceof Error && error.name === "AbortError") return;
+    if (!navigator.share) {
+      showNotice("Your browser does not support the device share menu. Copy the post link to share it.");
+      return;
+    }
 
-      try {
-        await navigator.clipboard.writeText(url);
-        showNotice("Post link copied!");
-      } catch {
-        showNotice(url);
+    try {
+      await navigator.share({
+        title: "BharatGram",
+        text: "Check out this post on BharatGram!",
+        url,
+      });
+      setShareMenuPostId(null);
+    } catch (error) {
+      if (!(error instanceof Error && error.name === "AbortError")) {
+        showNotice("Unable to open your device share options.");
       }
     }
   }
 
+  async function copyPostLink(postId: string) {
+    const url = `${window.location.origin}/feed#post-${postId}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setShareMenuPostId(null);
+      showNotice("Post link copied!");
+    } catch {
+      showNotice(url);
+    }
+  }
+
+
   function toggleComments(postId: string) {
-    setCommentOpen((current) =>
-      current.includes(postId)
-        ? current.filter((id) => id !== postId)
-        : [...current, postId]
-    );
+    if (commentOpen.includes(postId)) {
+      dismissHistoryOverlay(`comments:${postId}`, () =>
+        setCommentOpen((current) => current.filter((id) => id !== postId))
+      );
+      return;
+    }
+    openHistoryOverlay(`comments:${postId}`);
+    setCommentOpen((current) => [...current, postId]);
   }
 
   const inputClass =
@@ -1246,55 +1533,72 @@ export default function FeedPage() {
       ? currentStory.media.length
       : 1;
 
+  const visiblePosts = posts.filter((post) =>
+    feedTab === "following"
+      ? followingUserIds.includes(post.user_id) || post.user_id === userId
+      : post.saved
+  );
+
   return (
     <main className="feed-redesign min-h-screen bg-transparent pb-20 text-slate-900 lg:pb-8">
       <header className="sticky top-0 z-40 border-b border-white/60 bg-white/85 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 lg:px-8">
-          <Link href="/feed" className="text-2xl font-black tracking-tight">
-            <span className="text-orange-600">Bharat</span>
-            <span className="text-green-700">Gram</span>
-          </Link>
-
-          <div className="hidden w-80 md:block">
-            <input
-              type="search"
-              placeholder="Search BharatGram"
-              className="w-full rounded-xl bg-slate-100 px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-green-600"
-            />
+        <div className="mx-auto grid h-14 max-w-7xl grid-cols-[1fr_auto_1fr] items-center px-3 md:h-16 md:px-4 lg:px-8">
+          <div className="flex items-center justify-self-start">
+            <button
+              type="button"
+              onClick={() => setCreateMenuOpen(true)}
+              className="flex h-9 w-9 items-center justify-center rounded-full text-3xl font-medium leading-none text-slate-900 hover:bg-slate-100"
+              aria-label="Create"
+            >
+              ＋
+            </button>
           </div>
 
-          <div className="flex items-center gap-4">
-            <button
-              onClick={() => showNotice("Messaging is coming soon.")}
-              className="text-2xl"
-              aria-label="Messages"
-            >
-              ✉
-            </button>
+          <div className="flex items-center gap-1 justify-self-center">
+            <Link href="/feed" className="whitespace-nowrap text-xl font-black tracking-tight sm:text-2xl">
+              <span className="text-orange-600">Bharat</span>
+              <span className="text-green-700">Gram</span>
+            </Link>
+            <div className="relative" ref={feedMenuRef}>
+              <button
+                type="button"
+                onClick={() => setFeedMenuOpen((open) => !open)}
+                aria-expanded={feedMenuOpen}
+                aria-label="Choose feed"
+                className="ml-0.5 flex h-7 w-6 items-center justify-center rounded-full text-slate-800 hover:bg-slate-100"
+              >
+                <svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m5.5 7.5 4.5 4.5 4.5-4.5" /></svg>
+              </button>
+              {feedMenuOpen && (
+                <div className="absolute left-0 top-10 z-[90] w-44 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-xl">
+                  <button
+                    type="button"
+                    onClick={() => { setFeedTab("following"); setFeedMenuOpen(false); }}
+                    className={`block w-full px-4 py-3 text-left text-sm ${feedTab === "following" ? "font-bold text-green-700" : "text-slate-700 hover:bg-slate-50"}`}
+                  >
+                    Following
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setFeedTab("favorites"); setFeedMenuOpen(false); }}
+                    className={`block w-full px-4 py-3 text-left text-sm ${feedTab === "favorites" ? "font-bold text-green-700" : "text-slate-700 hover:bg-slate-50"}`}
+                  >
+                    Favorites
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
 
+          <div className="flex items-center justify-self-end">
             <button
+              type="button"
               onClick={() => showNotice("Notifications are coming soon.")}
-              className="text-2xl"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-slate-900 hover:bg-slate-100"
               aria-label="Notifications"
             >
-              ♡
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M20.8 8.8c0 4.1-8.8 10-8.8 10S3.2 12.9 3.2 8.8A4.7 4.7 0 0 1 12 6.4a4.7 4.7 0 0 1 8.8 2.4Z" /></svg>
             </button>
-
-            <Link
-              href="/profile"
-              className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-orange-400 via-white to-green-600 text-xs font-black ring-2 ring-white"
-              aria-label="Your profile"
-            >
-              {userAvatar ? (
-                <img
-                  src={userAvatar}
-                  alt=""
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                initials(userName)
-              )}
-            </Link>
           </div>
         </div>
       </header>
@@ -1370,97 +1674,65 @@ export default function FeedPage() {
 
         {/* MAIN FEED */}
         <section className="min-w-0 space-y-6">
-          {/* STORIES */}
+          {/* STORY CIRCLES */}
           <div className="rounded-2xl border border-white/70 bg-white/80 p-4 shadow-sm backdrop-blur">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="font-bold text-slate-800">Stories</h2>
-
-              <button
-                onClick={() =>
-                  refreshStories().catch(() =>
-                    showNotice("Unable to refresh Stories.")
-                  )
-                }
-                className="text-xs font-semibold text-green-700"
-              >
-                Refresh
-              </button>
-            </div>
-
             <div className="flex gap-4 overflow-x-auto pb-2">
-              <button
-                onClick={openStoryComposer}
-                className="flex w-[66px] shrink-0 flex-col items-center gap-2"
-              >
-                <span className="relative flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-orange-400 via-white to-green-600 p-[3px]">
-                  <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-full border-2 border-white bg-slate-100 text-sm font-bold text-slate-800">
-                    {userAvatar ? (
-                      <img
-                        src={userAvatar}
-                        alt=""
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      initials(userName)
-                    )}
-                  </span>
+              {(() => {
+                const ownStoryIndex = stories.findIndex((group) => group.user_id === userId);
+                const ownStory = ownStoryIndex >= 0 ? stories[ownStoryIndex] : null;
 
-                  <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-green-700 text-lg font-bold text-white">
-                    +
-                  </span>
-                </span>
+                return (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => ownStory ? openStoryViewer(ownStoryIndex) : openStoryComposer()}
+                      className="flex w-[66px] shrink-0 flex-col items-center gap-2"
+                      aria-label={ownStory ? "View your story" : "Add to your story"}
+                    >
+                      <span className={`relative flex h-16 w-16 items-center justify-center rounded-full p-[3px] ${ownStory?.hasUnseen ? "bg-gradient-to-br from-orange-400 via-pink-500 to-purple-600" : "bg-gradient-to-br from-orange-400 via-white to-green-600"}`}>
+                        <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-full border-2 border-white bg-slate-100 text-sm font-bold text-slate-800">
+                          {userAvatar ? (
+                            <img src={userAvatar} alt="" className="h-full w-full object-cover" />
+                          ) : (
+                            initials(userName)
+                          )}
+                        </span>
+                        {!ownStory && (
+                          <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-green-700 text-lg font-bold text-white">
+                            +
+                          </span>
+                        )}
+                      </span>
+                      <span className="w-full truncate text-center text-xs text-slate-600">
+                        Your story
+                      </span>
+                    </button>
 
-                <span className="w-full truncate text-center text-xs text-slate-600">
-                  Your story
-                </span>
-              </button>
-
-              {stories.map((group, index) => (
-                <button
-                  key={group.user_id}
-                  onClick={() => openStoryViewer(index)}
-                  className="flex w-[66px] shrink-0 flex-col items-center gap-2"
-                >
-                  <span
-                    className={`flex h-16 w-16 items-center justify-center rounded-full p-[3px] ${
-                      group.hasUnseen
-                        ? "bg-gradient-to-br from-orange-400 via-pink-500 to-purple-600"
-                        : "bg-slate-300"
-                    }`}
-                  >
-                    <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-full border-2 border-white bg-slate-100 text-sm font-bold text-slate-800">
-                      {group.avatarUrl ? (
-                        <img
-                          src={group.avatarUrl}
-                          alt=""
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        initials(group.authorName)
-                      )}
-                    </span>
-                  </span>
-
-                  <span className="w-full truncate text-center text-xs text-slate-600">
-                    {group.user_id === userId
-                      ? "Your story"
-                      : group.username}
-                  </span>
-                </button>
-              ))}
-
-              {storyLoading && (
-                <span className="self-center text-xs text-slate-500">
-                  Loading Stories...
-                </span>
-              )}
+                    {stories.map((group, index) => group.user_id === userId ? null : (
+                      <button
+                        key={group.user_id}
+                        type="button"
+                        onClick={() => openStoryViewer(index)}
+                        className="flex w-[66px] shrink-0 flex-col items-center gap-2"
+                      >
+                        <span className={`flex h-16 w-16 items-center justify-center rounded-full p-[3px] ${group.hasUnseen ? "bg-gradient-to-br from-orange-400 via-pink-500 to-purple-600" : "bg-slate-300"}`}>
+                          <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-full border-2 border-white bg-slate-100 text-sm font-bold text-slate-800">
+                            {group.avatarUrl ? (
+                              <img src={group.avatarUrl} alt="" className="h-full w-full object-cover" />
+                            ) : (
+                              initials(group.authorName)
+                            )}
+                          </span>
+                        </span>
+                        <span className="w-full truncate text-center text-xs text-slate-600">
+                          {group.username}
+                        </span>
+                      </button>
+                    ))}
+                  </>
+                );
+              })()}
             </div>
-
-            {stories.length === 0 && (
-              <p className="mt-2 text-xs text-slate-400">
-                No active Stories yet. Share your first moment!
-              </p>
-            )}
           </div>
 
           {/* BHARATGRAM CREATE MENU */}
@@ -1584,7 +1856,7 @@ export default function FeedPage() {
                 Loading your BharatGram Feed...
               </p>
             </div>
-          ) : posts.length === 0 ? (
+          ) : visiblePosts.length === 0 ? (
             <div className="rounded-2xl border border-white/70 bg-white/85 px-5 py-14 text-center shadow-sm">
               <div className="text-5xl">🇮🇳</div>
 
@@ -1605,7 +1877,7 @@ export default function FeedPage() {
               </button>
             </div>
           ) : (
-            posts.map((post) => (
+            visiblePosts.map((post) => (
               <article
                 key={post.id}
                 id={`post-${post.id}`}
@@ -1654,29 +1926,49 @@ export default function FeedPage() {
                 </div>
 
                 {post.media.length > 0 && (
-                  <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto bg-black/5">
-                    {post.media.map((media) => (
-                      <div
-                        key={media.id}
-                        className="flex w-full min-w-full snap-center items-center justify-center"
-                      >
-                        {media.media_type === "video" ? (
-                          <video
-                            src={media.url}
-                            controls
-                            playsInline
-                            className="max-h-[680px] w-full bg-black object-contain"
-                          />
-                        ) : (
-                          <img
-                            src={media.url}
-                            alt="BharatGram post"
-                            loading="lazy"
-                            className="max-h-[680px] w-full object-contain"
-                          />
-                        )}
-                      </div>
-                    ))}
+                  <div className="relative">
+                    <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto bg-black/5">
+                      {post.media.map((media) => (
+                        <div
+                          key={media.id}
+                          className="flex w-full min-w-full snap-center items-center justify-center"
+                        >
+                          {media.media_type === "video" ? (
+                            <video
+                              src={media.url}
+                              muted
+                              loop
+                              autoPlay
+                              playsInline
+                              preload="metadata"
+                              onPlay={(event) => pauseOtherVideos(event.currentTarget)}
+                              onClick={(event) => {
+                                pauseOtherVideos(event.currentTarget);
+                                openHistoryOverlay("fullscreen-video");
+                                openFullscreenVideo(post.id, media.id);
+                              }}
+                              className="max-h-[680px] w-full cursor-pointer bg-black object-contain"
+                              aria-label="Open video in full screen"
+                            />
+                          ) : (
+                            <img
+                              src={media.url}
+                              alt="BharatGram post"
+                              loading="lazy"
+                              className="max-h-[680px] w-full object-contain"
+                            />
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                    <div className="pointer-events-none absolute bottom-3 right-3 z-10">
+                      <PostViewTracker
+                        postId={post.id}
+                        userId={userId}
+                        ownerId={post.user_id}
+                        postType={post.post_type}
+                      />
+                    </div>
                   </div>
                 )}
 
@@ -1686,93 +1978,160 @@ export default function FeedPage() {
                   </p>
                 )}
 
-                <div className="flex items-center justify-between px-4 py-3 text-xs text-slate-500 sm:text-sm">
-                  <span>
-                    ❤️ {post.likes} likes
-                    <span className="ml-3">👎 {post.dislikes} dislikes</span>
-                  </span>
-
-                  <PostViewTracker
-                    postId={post.id}
-                    userId={userId}
-                    ownerId={post.user_id}
-                    postType={post.post_type}
-                  />
-
-                  <button
-                    onClick={() => toggleComments(post.id)}
-                    className="hover:text-green-700"
-                  >
-                    {post.comments.length} comments
-                  </button>
-                </div>
-
                 <div className="mx-4 border-t border-slate-100" />
 
-                <div className="grid grid-cols-5 gap-0.5 px-1 py-2 sm:px-2">
-                  <button
-                    disabled={busyPost === post.id}
-                    onClick={() => toggleLike(post)}
-                    aria-pressed={post.liked}
-                    className={`rounded-lg py-3 text-[11px] font-semibold transition hover:bg-slate-50 sm:text-sm ${
-                      post.liked ? "text-red-600" : "text-slate-600"
-                    }`}
-                  >
-                    {post.liked ? "❤️ Liked" : "♡ Like"}
-                  </button>
+                {/* Single icon-and-count interaction row */}
+                <div className="flex items-center justify-between gap-1 px-3 py-2 sm:px-4">
+                  <div className="flex min-w-0 items-center gap-3 sm:gap-5">
+                    <button
+                      type="button"
+                      disabled={busyPost === post.id}
+                      onClick={() => toggleLike(post)}
+                      aria-label={`Like, ${post.likes} likes`}
+                      aria-pressed={post.liked}
+                      className={`inline-flex items-center gap-1.5 text-sm transition hover:opacity-70 ${post.liked ? "text-red-600" : "text-slate-700"}`}
+                    >
+                      <svg viewBox="0 0 24 24" className="h-6 w-6" fill={post.liked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M20.8 8.7c0 5.2-8.8 11-8.8 11s-8.8-5.8-8.8-11A4.7 4.7 0 0 1 12 6.2a4.7 4.7 0 0 1 8.8 2.5Z" />
+                      </svg>
+                      <span className="text-xs font-medium tabular-nums">{post.likes.toLocaleString("en-IN")}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={busyPost === post.id}
+                      onClick={() => toggleDislike(post)}
+                      aria-label={`Dislike, ${post.dislikes} dislikes`}
+                      aria-pressed={post.disliked}
+                      className={`inline-flex items-center gap-1.5 text-sm transition hover:opacity-70 ${post.disliked ? "text-orange-700" : "text-slate-700"}`}
+                    >
+                      <svg viewBox="0 0 24 24" className="h-6 w-6" fill={post.disliked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M7 10v-7H4a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h3Zm0 0 4 11a2 2 0 0 0 2-2v-4h5.2a2 2 0 0 0 2-2.4l-1.4-7A2 2 0 0 0 16.8 4H7" />
+                      </svg>
+                      <span className="text-xs font-medium tabular-nums">{post.dislikes.toLocaleString("en-IN")}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => toggleComments(post.id)}
+                      aria-label={`Comments, ${post.comments.length} comments`}
+                      aria-expanded={commentOpen.includes(post.id)}
+                      className="inline-flex items-center gap-1.5 text-slate-700 transition hover:opacity-70"
+                    >
+                      <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z" />
+                      </svg>
+                      <span className="text-xs font-medium tabular-nums">{post.comments.length.toLocaleString("en-IN")}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={busyPost === post.id}
+                      onClick={() => toggleReshare(post)}
+                      aria-label={`Reshare, ${post.reshares} reshares`}
+                      aria-pressed={post.reposted}
+                      className={`inline-flex items-center gap-1.5 transition hover:opacity-70 ${post.reposted ? "text-blue-700" : "text-slate-700"}`}
+                    >
+                      <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="m17 2 4 4-4 4" />
+                        <path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4" />
+                        <path d="M21 13v2a3 3 0 0 1-3 3H3" />
+                      </svg>
+                      <span className="text-xs font-medium tabular-nums">{post.reshares.toLocaleString("en-IN")}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => sharePost(post.id)}
+                      aria-label="Share post"
+                      className="text-slate-700 transition hover:opacity-70"
+                    >
+                      <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M12 16V3m0 0L7 8m5-5 5 5" />
+                        <path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
+                      </svg>
+                    </button>
+                  </div>
 
                   <button
-                    disabled={busyPost === post.id}
-                    onClick={() => toggleDislike(post)}
-                    aria-pressed={post.disliked}
-                    className={`rounded-lg py-3 text-[11px] font-semibold transition hover:bg-slate-50 sm:text-sm ${
-                      post.disliked ? "text-orange-700" : "text-slate-600"
-                    }`}
-                  >
-                    {post.disliked ? "👎 Disliked" : "👎 Dislike"}
-                  </button>
-
-                  <button
-                    onClick={() => toggleComments(post.id)}
-                    className="rounded-lg py-3 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50 sm:text-sm"
-                  >
-                    💬 Comment
-                  </button>
-
-                  <button
-                    disabled={busyPost === post.id}
-                    onClick={() => toggleReshare(post)}
-                    aria-pressed={post.reposted}
-                    className={`rounded-lg py-3 text-[11px] font-semibold transition hover:bg-slate-50 sm:text-sm ${
-                      post.reposted ? "text-blue-700" : "text-blue-600"
-                    }`}
-                  >
-                    🔁 {post.reshares}
-                    <span className="hidden sm:inline">
-                      {post.reposted ? " Reshared" : " Reshare"}
-                    </span>
-                    <span className="sm:hidden"> Repost</span>
-                  </button>
-
-                  <button
-                    onClick={() => sharePost(post.id)}
-                    className="rounded-lg py-3 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50 sm:text-sm"
-                  >
-                    ↗ Share
-                  </button>
-                </div>
-
-                <div className="flex justify-end px-4 pb-3">
-                  <button
+                    type="button"
                     disabled={busyPost === post.id}
                     onClick={() => toggleSave(post)}
-                    className={`text-xs font-semibold ${
-                      post.saved ? "text-green-700" : "text-slate-500"
-                    }`}
+                    aria-label={post.saved ? "Remove saved post" : "Save post"}
+                    aria-pressed={post.saved}
+                    className={`shrink-0 transition hover:opacity-70 ${post.saved ? "text-green-700" : "text-slate-700"}`}
                   >
-                    {post.saved ? "🔖 Saved" : "＋ Save"}
+                    <svg viewBox="0 0 24 24" className="h-6 w-6" fill={post.saved ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-4-6 4V4.8Z" />
+                    </svg>
                   </button>
                 </div>
+
+                {shareMenuPostId === post.id && (
+                  <div className="mx-3 mb-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:mx-4">
+                    <div className="mb-3 flex items-center justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-semibold text-slate-900">Share this post</p>
+                        <p className="mt-0.5 text-xs text-slate-500">Copy the link or choose an app on your device.</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShareMenuPostId(null)}
+                        aria-label="Close share options"
+                        className="rounded-full p-2 text-slate-500 transition hover:bg-slate-100"
+                      >
+                        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                          <path d="m18 6-12 12M6 6l12 12" />
+                        </svg>
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => copyPostLink(post.id)}
+                      className="flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-left transition hover:bg-slate-100"
+                    >
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-slate-700 shadow-sm">
+                        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M10 13a5 5 0 0 0 7.07 0l3-3A5 5 0 0 0 13 2.93l-1.72 1.72" />
+                          <path d="M14 11a5 5 0 0 0-7.07 0l-3 3A5 5 0 0 0 11 21.07l1.72-1.72" />
+                        </svg>
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-semibold text-slate-900">Copy link</span>
+                        <span className="block text-xs text-slate-500">Copy a direct link to this post</span>
+                      </span>
+                      <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-slate-400" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <rect x="8" y="8" width="12" height="12" rx="2" />
+                        <path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => shareWithDevice(post.id)}
+                      className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
+                    >
+                      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <circle cx="18" cy="5" r="3" />
+                        <circle cx="6" cy="12" r="3" />
+                        <circle cx="18" cy="19" r="3" />
+                        <path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4" />
+                      </svg>
+                      Share with apps on this device
+                    </button>
+                  </div>
+                )}
+
+                {/* Text-only posts show their view count beneath the post content. */}
+                {post.media.length === 0 && (
+                  <div className="flex justify-end px-4 pb-2">
+                    <PostViewTracker
+                      postId={post.id}
+                      userId={userId}
+                      ownerId={post.user_id}
+                      postType={post.post_type}
+                    />
+                  </div>
+                )}
 
                 {commentOpen.includes(post.id) && (
                   <div className="border-t border-slate-100 bg-slate-50/80 p-4">
@@ -1899,61 +2258,33 @@ export default function FeedPage() {
       </div>
 
       {/* MOBILE NAVIGATION */}
-      <nav className="feed-redesign-mobile-nav fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t border-white/70 bg-white/95 px-1 py-2 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] backdrop-blur-xl lg:hidden">
-        <button
-          onClick={() =>
-            window.scrollTo({ top: 0, behavior: "smooth" })
+      <nav className="feed-redesign-mobile-nav fixed bottom-0 left-0 right-0 z-40 flex h-[58px] items-center justify-around border-t border-white/70 bg-white/95 px-2 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] backdrop-blur-xl lg:hidden" aria-label="Mobile navigation">
+        <button type="button" onClick={() => window.location.reload()} aria-label="Home" className="flex h-full min-w-0 flex-1 items-center justify-center text-slate-800">
+          <span className="text-[27px] leading-none">⌂</span>
+        </button>
+        <button type="button" aria-label="Reels" onClick={() => {
+          const videos = posts.flatMap((post) => post.media.filter((media) => media.media_type === "video").map((media) => ({ postId: post.id, mediaId: media.id })));
+          if (videos.length) {
+            const selected = videos[Math.floor(Math.random() * videos.length)];
+            openFullscreenVideo(selected.postId, selected.mediaId);
+          } else {
+            showNotice("No videos are available yet. Check back soon!");
           }
-          className="flex min-w-0 flex-1 flex-col items-center gap-1 py-1 text-xs font-semibold text-green-800"
-        >
-          <span className="text-2xl leading-7">⌂</span>
-          <span>Home</span>
+        }} className="flex h-full min-w-0 flex-1 items-center justify-center text-slate-800">
+          <span className="text-[25px] leading-none">▣</span>
         </button>
-
-        <button
-          onClick={() => showNotice("Reels are coming soon.")}
-          className="flex min-w-0 flex-1 flex-col items-center gap-1 py-1 text-xs font-semibold text-slate-600"
-        >
-          <span className="text-2xl leading-7">▣</span>
-          <span>Reels</span>
-        </button>
-
-        <button
-          onClick={() => setCreateMenuOpen(true)}
-          className="flex min-w-0 flex-1 flex-col items-center gap-1 py-1 text-xs font-semibold text-green-800"
-          aria-label="Create"
-        >
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 via-white to-green-600 text-3xl font-bold text-slate-800 shadow-sm">
-            +
+        <Link href="/messages" aria-label="Messages" className="flex h-full min-w-0 flex-1 items-center justify-center text-slate-800">
+          <span className="text-[25px] leading-none">✉</span>
+        </Link>
+        <Link href="/search" aria-label="Search" className="flex h-full min-w-0 flex-1 items-center justify-center text-slate-800">
+          <span className="text-[27px] leading-none">⌕</span>
+        </Link>
+        <Link href="/profile" aria-label="Profile" className="flex h-full min-w-0 flex-1 items-center justify-center">
+          <span className="flex h-7 w-7 items-center justify-center overflow-hidden rounded-full border-2 border-slate-800 bg-gradient-to-br from-orange-400 via-white to-green-500 text-xs font-bold text-slate-800">
+            {userAvatar ? <img src={userAvatar} alt="" className="h-full w-full object-cover" /> : "●"}
           </span>
-          <span>Create</span>
-        </button>
-
-        <button
-          onClick={() => showNotice("Messaging is coming soon.")}
-          className="flex min-w-0 flex-1 flex-col items-center gap-1 py-1 text-xs font-semibold text-slate-600"
-        >
-          <span className="text-2xl leading-7">✉</span>
-          <span>Messages</span>
-        </button>
-
-        <button
-          onClick={() => showNotice("Search is coming soon.")}
-          className="flex min-w-0 flex-1 flex-col items-center gap-1 py-1 text-xs font-semibold text-slate-600"
-        >
-          <span className="text-2xl leading-7">⌕</span>
-          <span>Search</span>
-        </button>
-
-        <Link
-          href="/profile"
-          className="flex min-w-0 flex-1 flex-col items-center gap-1 py-1 text-xs font-semibold text-slate-600"
-        >
-          <span className="text-2xl leading-7">♙</span>
-          <span>Profile</span>
         </Link>
       </nav>
-
       {/* STORY CREATION */}
       {storyComposerOpen && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto bg-black/70 p-3 sm:p-6">
@@ -2162,6 +2493,188 @@ export default function FeedPage() {
         </div>
       )}
 
+      {/* FULL-SCREEN VIDEO / REEL VIEWER */}
+      {fullscreenVideo && (() => {
+        const activePost = posts.find((item) => item.id === fullscreenVideo.postId);
+        const activeMedia = activePost?.media.find((item) => item.id === fullscreenVideo.mediaId);
+        if (!activePost || !activeMedia) return null;
+
+        return (
+          <div
+            className="fixed inset-0 z-[120] flex h-[100dvh] w-screen items-center justify-center overflow-hidden bg-black text-white"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Full-screen video viewer"
+            onTouchStart={(event) => { fullscreenTouchStartY.current = event.touches[0].clientY; }}
+            onTouchEnd={handleFullscreenTouchEnd}
+            onWheel={(event) => {
+              if (fullscreenWheelLocked.current || Math.abs(event.deltaY) < 25) return;
+              fullscreenWheelLocked.current = true;
+              moveFullscreenVideo(event.deltaY > 0 ? 1 : -1);
+              window.setTimeout(() => { fullscreenWheelLocked.current = false; }, 650);
+            }}
+          >
+            <div className="relative flex h-full w-full items-center justify-center">
+              <video
+                key={activeMedia.id}
+                src={activeMedia.url}
+                controls
+                autoPlay
+                playsInline
+                onPlay={(event) => pauseOtherVideos(event.currentTarget)}
+                className="h-full w-full object-contain"
+              />
+
+              <div className="absolute bottom-6 left-4 z-20 max-w-[calc(100%-104px)] text-white drop-shadow-lg sm:bottom-8 sm:left-8 sm:max-w-md">
+                <div className="mb-2 flex items-center gap-2">
+                  <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border border-white/70 bg-gradient-to-br from-orange-400 to-green-600 text-xs font-bold">
+                    {activePost.avatarUrl ? (
+                      <img src={activePost.avatarUrl} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      initials(activePost.authorName)
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold">{activePost.authorName}</p>
+                    <p className="text-xs text-white/75">@{activePost.username} · {timeAgo(activePost.created_at)}</p>
+                  </div>
+                </div>
+                {activePost.content && (
+                  <p className="max-h-24 overflow-y-auto whitespace-pre-wrap break-words text-sm leading-5">
+                    {activePost.content}
+                  </p>
+                )}
+              </div>
+
+              <div className="absolute bottom-24 right-3 z-30 flex flex-col items-center gap-5 sm:bottom-1/2 sm:right-6 sm:translate-y-1/2">
+                <button
+                  type="button"
+                  disabled={busyPost === activePost.id}
+                  onClick={() => toggleLike(activePost)}
+                  aria-label={activePost.liked ? "Unlike post" : "Like post"}
+                  aria-pressed={activePost.liked}
+                  className={`flex flex-col items-center gap-1 drop-shadow-lg ${activePost.liked ? "text-red-400" : "text-white"}`}
+                >
+                  <svg viewBox="0 0 24 24" className="h-7 w-7" fill={activePost.liked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                    <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z" />
+                  </svg>
+                  <span className="text-[11px] font-semibold">{activePost.likes.toLocaleString("en-IN")}</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={busyPost === activePost.id}
+                  onClick={() => toggleDislike(activePost)}
+                  aria-label={activePost.disliked ? "Remove dislike" : "Dislike post"}
+                  aria-pressed={activePost.disliked}
+                  className={`flex flex-col items-center gap-1 drop-shadow-lg ${activePost.disliked ? "text-orange-300" : "text-white"}`}
+                >
+                  <svg viewBox="0 0 24 24" className="h-7 w-7" fill={activePost.disliked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M7 10V3H4a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h3Zm0 0 4 11a2 2 0 0 0 2-2v-4h5.2a2 2 0 0 0 2-2.4l-1.4-7A2 2 0 0 0 16.8 4H7" />
+                  </svg>
+                  <span className="text-[11px] font-semibold">{activePost.dislikes.toLocaleString("en-IN")}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => toggleComments(activePost.id)}
+                  aria-label="Open comments"
+                  aria-expanded={commentOpen.includes(activePost.id)}
+                  className="flex flex-col items-center gap-1 drop-shadow-lg"
+                >
+                  <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z" />
+                  </svg>
+                  <span className="text-[11px] font-semibold">{activePost.comments.length.toLocaleString("en-IN")}</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={busyPost === activePost.id}
+                  onClick={() => toggleReshare(activePost)}
+                  aria-label={activePost.reposted ? "Remove reshare" : "Reshare post"}
+                  aria-pressed={activePost.reposted}
+                  className={`flex flex-col items-center gap-1 drop-shadow-lg ${activePost.reposted ? "text-sky-300" : "text-white"}`}
+                >
+                  <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="m17 2 4 4-4 4" /><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4" /><path d="M21 13v2a3 3 0 0 1-3 3H3" />
+                  </svg>
+                  <span className="text-[11px] font-semibold">{activePost.reshares.toLocaleString("en-IN")}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => sharePost(activePost.id)}
+                  aria-label="Share post"
+                  className="flex flex-col items-center gap-1 drop-shadow-lg"
+                >
+                  <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 16V3m0 0L7 8m5-5 5 5" /><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
+                  </svg>
+                  <span className="text-[11px] font-semibold">Share</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={busyPost === activePost.id}
+                  onClick={() => toggleSave(activePost)}
+                  aria-label={activePost.saved ? "Remove saved post" : "Save post"}
+                  aria-pressed={activePost.saved}
+                  className={`flex flex-col items-center gap-1 drop-shadow-lg ${activePost.saved ? "text-emerald-300" : "text-white"}`}
+                >
+                  <svg viewBox="0 0 24 24" className="h-7 w-7" fill={activePost.saved ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-4-6 4V4.8Z" />
+                  </svg>
+                  <span className="text-[11px] font-semibold">{activePost.saved ? "Saved" : "Save"}</span>
+                </button>
+              </div>
+
+              {shareMenuPostId === activePost.id && (
+                <div className="absolute bottom-24 right-20 z-40 w-64 rounded-2xl border border-white/15 bg-slate-950/95 p-3 text-white shadow-2xl backdrop-blur sm:bottom-1/2 sm:right-24 sm:translate-y-1/2">
+                  <div className="mb-2 flex items-center justify-between">
+                    <p className="text-sm font-bold">Share this video</p>
+                    <button type="button" onClick={() => dismissHistoryOverlay(`share:${activePost.id}`, () => setShareMenuPostId(null))} aria-label="Close share options" className="px-2 text-xl">×</button>
+                  </div>
+                  <button type="button" onClick={() => copyPostLink(activePost.id)} className="w-full rounded-xl bg-white/10 px-3 py-3 text-left text-sm">Copy post link</button>
+                  <button type="button" onClick={() => shareWithDevice(activePost.id)} className="mt-2 w-full rounded-xl bg-white px-3 py-3 text-sm font-semibold text-slate-900">Share with apps on this device</button>
+                </div>
+              )}
+
+              {commentOpen.includes(activePost.id) && (
+                <div className="absolute bottom-24 left-3 z-30 flex max-h-[42vh] w-[min(320px,calc(100%-100px))] flex-col overflow-hidden rounded-2xl border border-white/15 bg-black/85 p-3 shadow-2xl backdrop-blur sm:bottom-8 sm:left-8">
+                  <div className="mb-2 flex items-center justify-between">
+                    <p className="text-sm font-bold">Comments · {activePost.comments.length}</p>
+                    <button type="button" onClick={() => toggleComments(activePost.id)} aria-label="Close comments" className="px-2 text-xl">×</button>
+                  </div>
+                  <div className="min-h-0 flex-1 space-y-3 overflow-y-auto">
+                    {activePost.comments.length ? activePost.comments.map((comment) => (
+                      <div key={comment.id} className="text-xs">
+                        <span className="font-bold">{comment.authorName}</span>{" "}
+                        <span className="text-white/85">{comment.content}</span>
+                        <p className="mt-1 text-[10px] text-white/50">{timeAgo(comment.created_at)}</p>
+                      </div>
+                    )) : <p className="text-xs text-white/65">Be the first to comment.</p>}
+                  </div>
+                  <form
+                    onSubmit={(event) => { event.preventDefault(); publishComment(activePost.id); }}
+                    className="mt-3 flex gap-2"
+                  >
+                    <input
+                      value={commentText[activePost.id] || ""}
+                      onChange={(event) => setCommentText((current) => ({ ...current, [activePost.id]: event.target.value }))}
+                      placeholder="Write a comment..."
+                      maxLength={2000}
+                      className="min-w-0 flex-1 rounded-full border border-white/20 bg-white/10 px-3 py-2 text-xs text-white outline-none placeholder:text-white/50 focus:border-green-400"
+                    />
+                    <button type="submit" disabled={busyPost === activePost.id || !(commentText[activePost.id] || "").trim()} className="rounded-full bg-green-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Send</button>
+                  </form>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
       {/* STORY VIEWER */}
       {currentStoryGroup && currentStory && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black p-0 sm:p-4">
@@ -2251,6 +2764,7 @@ export default function FeedPage() {
                   controls
                   autoPlay
                   playsInline
+                  onPlay={(event) => pauseOtherVideos(event.currentTarget)}
                 />
               ) : (
                 <div className="px-6 text-center text-sm text-white/70">

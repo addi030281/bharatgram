@@ -113,18 +113,30 @@ export default function PostViewTracker({
   return (
     <span
       ref={markerRef}
-      className="text-xs font-medium text-slate-500"
+      className="inline-flex items-center gap-1.5 rounded-full bg-black/65 px-2.5 py-1.5 text-xs font-semibold leading-none text-white shadow-sm backdrop-blur-sm"
       aria-label={
         viewCount === null
           ? "Loading view count"
-          : `${viewCount} ${postType === "video" ? "Reel views" : "views"}`
+          : `${viewCount.toLocaleString("en-IN")} views`
       }
+      title={`${viewCount === null ? "Loading" : viewCount.toLocaleString("en-IN")} views`}
     >
-      {viewCount === null
-        ? "Views loading..."
-        : `▶ ${viewCount.toLocaleString("en-IN")} ${
-            postType === "video" ? "Reel views" : "views"
-          }`}
+      <svg
+        viewBox="0 0 24 24"
+        className="h-4 w-4 shrink-0"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+        <circle cx="12" cy="12" r="3" />
+      </svg>
+      <span className="tabular-nums">
+        {viewCount === null ? "…" : viewCount.toLocaleString("en-IN")}
+      </span>
     </span>
   );
 }
