@@ -263,6 +263,25 @@ export default function FeedPage() {
     setFullscreenVideo({ postId, mediaId });
   }
 
+  useEffect(() => {
+    if (typeof window === "undefined" || posts.length === 0) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("open") !== "reels") return;
+    url.searchParams.delete("open");
+    window.history.replaceState(window.history.state, "", url.toString());
+    const videos = posts.flatMap((post) =>
+      post.media
+        .filter((media) => media.media_type === "video")
+        .map((media) => ({ postId: post.id, mediaId: media.id }))
+    );
+    if (videos.length === 0) {
+      showNotice("No videos are available yet. Check back soon!");
+      return;
+    }
+    const selected = videos[Math.floor(Math.random() * videos.length)];
+    openFullscreenVideo(selected.postId, selected.mediaId);
+  }, [posts]);
+
   function moveFullscreenVideo(direction: 1 | -1) {
     if (!fullscreenVideo || fullscreenVideoQueue.length < 2) return;
     const currentIndex = fullscreenVideoQueue.findIndex((item) => item.postId === fullscreenVideo.postId && item.mediaId === fullscreenVideo.mediaId);
