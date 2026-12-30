@@ -392,7 +392,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
             </div>
             <div className="flex min-h-10 items-center justify-between">
               <p className="text-[10px] text-white/55">{recording ? "Release to stop recording" : activeTab === "reel" ? "Hold shutter to record a Reel" : "Tap shutter for photo · hold for video"}</p>
-              {media.length > 0 && <button type="button" onClick={() => setStep("edit")} className="rounded-full bg-white px-6 py-2.5 text-sm font-bold text-black">Next</button>}
+              {media.length > 0 && <button type="button" onClick={() => { stopCamera(); setStep("edit"); }} className="rounded-full bg-white px-6 py-2.5 text-sm font-bold text-black">Next</button>}
             </div>
           </div>
         </div>
