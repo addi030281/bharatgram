@@ -278,3 +278,12 @@ select {
   }
   .feed-redesign-grid > aside { display: none !important; }
 }
+
+
+/* Approved mobile-only BharatGram tricolour header and footer treatment. */
+@media (max-width: 767px) {
+.bharat-mobile-header{position:sticky;isolation:isolate;overflow:visible;border-bottom:1px solid rgba(255,255,255,.62)!important;background-color:#ffad35!important;background-image:radial-gradient(ellipse at 14% 2%,rgba(255,255,255,.34) 0%,transparent 42%),radial-gradient(ellipse at 86% 8%,rgba(255,244,211,.38) 0%,transparent 48%),linear-gradient(164deg,transparent 0 19%,rgba(255,255,255,.16) 20% 23%,transparent 24% 43%,rgba(255,255,255,.2) 44% 48%,transparent 49%),linear-gradient(180deg,#f4770b 0%,#ff9e20 38%,#ffc66e 70%,#fffaf2 100%)!important;box-shadow:0 3px 14px rgba(190,92,10,.08);backdrop-filter:none!important}
+.bharat-mobile-footer{height:66px!important;padding-top:4px!important;padding-bottom:4px!important;border-top:1px solid rgba(255,255,255,.72)!important;background-color:#35c95a!important;background-image:radial-gradient(ellipse at 12% 100%,rgba(255,255,255,.24) 0%,transparent 44%),radial-gradient(ellipse at 88% 100%,rgba(255,255,255,.2) 0%,transparent 46%),linear-gradient(16deg,transparent 0 28%,rgba(255,255,255,.16) 29% 34%,transparent 35% 57%,rgba(255,255,255,.18) 58% 63%,transparent 64%),linear-gradient(0deg,#12b83d 0%,#39d45e 36%,#a7edaa 72%,rgba(255,255,255,.96) 100%)!important;box-shadow:0 -4px 20px rgba(10,110,42,.1);backdrop-filter:none!important}
+.bharat-mobile-footer>a,.bharat-mobile-footer>button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:100%}
+.bharat-mobile-footer .bharat-nav-label{display:block;font-size:10px;font-weight:600;line-height:12px;color:#14251a;white-space:nowrap}
+}
