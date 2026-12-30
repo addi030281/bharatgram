@@ -245,39 +245,7 @@ export default function FeedPage() {
     }
   }
 
-  useEffect(() => {
-    const handleOverlayBack = (event: PopStateEvent) => {
-      const activeKey = overlayHistoryStack.current.at(-1);
-      // Moving forward/backward between route entries must not dismiss an
-      // overlay that is already the destination entry.
-      if (!activeKey || event.state?.__bharatgramOverlay === activeKey) return;
 
-      overlayHistoryStack.current.pop();
-
-      if (activeKey === "fullscreen-video") {
-        setFullscreenVideo(null);
-      } else if (activeKey === "story-viewer") {
-        const story = getCurrentStory();
-        if (story) void recordStoryEvent(story, "story_exit");
-        setActiveStoryGroup(null);
-        setActiveStoryIndex(0);
-        setActiveMediaIndex(0);
-      } else if (activeKey.startsWith("comments:")) {
-        const postId = activeKey.slice("comments:".length);
-        setCommentOpen((current) => current.filter((id) => id !== postId));
-      } else if (activeKey.startsWith("share:")) {
-        setShareMenuPostId(null);
-      }
-
-      const restoreY = Number(event.state?.__bharatgramScrollY);
-      if (Number.isFinite(restoreY)) {
-        window.requestAnimationFrame(() => window.scrollTo(0, restoreY));
-      }
-    };
-
-    window.addEventListener("popstate", handleOverlayBack);
-    return () => window.removeEventListener("popstate", handleOverlayBack);
-  }, [stories, activeStoryGroup, activeStoryIndex, userId]);
 
   // Keep feed, full-screen and Story playback mutually exclusive.
   const pauseOtherVideos = (activeVideo: HTMLVideoElement) => {
@@ -321,6 +289,40 @@ export default function FeedPage() {
   const [activeStoryGroup, setActiveStoryGroup] = useState<number | null>(null);
   const [activeStoryIndex, setActiveStoryIndex] = useState(0);
   const [activeMediaIndex, setActiveMediaIndex] = useState(0);
+
+  useEffect(() => {
+    const handleOverlayBack = (event: PopStateEvent) => {
+      const activeKey = overlayHistoryStack.current.at(-1);
+      // Moving forward/backward between route entries must not dismiss an
+      // overlay that is already the destination entry.
+      if (!activeKey || event.state?.__bharatgramOverlay === activeKey) return;
+
+      overlayHistoryStack.current.pop();
+
+      if (activeKey === "fullscreen-video") {
+        setFullscreenVideo(null);
+      } else if (activeKey === "story-viewer") {
+        const story = getCurrentStory();
+        if (story) void recordStoryEvent(story, "story_exit");
+        setActiveStoryGroup(null);
+        setActiveStoryIndex(0);
+        setActiveMediaIndex(0);
+      } else if (activeKey.startsWith("comments:")) {
+        const postId = activeKey.slice("comments:".length);
+        setCommentOpen((current) => current.filter((id) => id !== postId));
+      } else if (activeKey.startsWith("share:")) {
+        setShareMenuPostId(null);
+      }
+
+      const restoreY = Number(event.state?.__bharatgramScrollY);
+      if (Number.isFinite(restoreY)) {
+        window.requestAnimationFrame(() => window.scrollTo(0, restoreY));
+      }
+    };
+
+    window.addEventListener("popstate", handleOverlayBack);
+    return () => window.removeEventListener("popstate", handleOverlayBack);
+  }, [stories, activeStoryGroup, activeStoryIndex, userId]);
 
   const showNotice = useCallback((message: string) => {
     setNotice(message);
