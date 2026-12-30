@@ -369,8 +369,20 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
                 type="button"
                 onPointerDown={handleShutterDown}
                 onPointerUp={handleShutterUp}
-                onPointerLeave={(event) => { if (recording) handleShutterUp(event); }}
-                onPointerCancel={(event) => { if (recording) handleShutterUp(event); }}
+                onPointerLeave={() => {
+                  if (pressTimerRef.current !== null) {
+                    window.clearTimeout(pressTimerRef.current);
+                    pressTimerRef.current = null;
+                  }
+                  if (recorderRef.current?.state === "recording") recorderRef.current.stop();
+                }}
+                onPointerCancel={() => {
+                  if (pressTimerRef.current !== null) {
+                    window.clearTimeout(pressTimerRef.current);
+                    pressTimerRef.current = null;
+                  }
+                  if (recorderRef.current?.state === "recording") recorderRef.current.stop();
+                }}
                 disabled={!cameraReady || !!currentMedia || publishing}
                 aria-label="Tap to take a photo or hold to record a video"
                 className="flex h-[76px] w-[76px] touch-none items-center justify-center rounded-full border-[5px] border-white bg-transparent disabled:opacity-40"
