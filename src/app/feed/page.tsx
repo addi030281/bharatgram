@@ -1689,29 +1689,39 @@ export default function FeedPage() {
                 </div>
 
                 {post.media.length > 0 && (
-                  <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto bg-black/5">
-                    {post.media.map((media) => (
-                      <div
-                        key={media.id}
-                        className="flex w-full min-w-full snap-center items-center justify-center"
-                      >
-                        {media.media_type === "video" ? (
-                          <video
-                            src={media.url}
-                            controls
-                            playsInline
-                            className="max-h-[680px] w-full bg-black object-contain"
-                          />
-                        ) : (
-                          <img
-                            src={media.url}
-                            alt="BharatGram post"
-                            loading="lazy"
-                            className="max-h-[680px] w-full object-contain"
-                          />
-                        )}
-                      </div>
-                    ))}
+                  <div className="relative">
+                    <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto bg-black/5">
+                      {post.media.map((media) => (
+                        <div
+                          key={media.id}
+                          className="flex w-full min-w-full snap-center items-center justify-center"
+                        >
+                          {media.media_type === "video" ? (
+                            <video
+                              src={media.url}
+                              controls
+                              playsInline
+                              className="max-h-[680px] w-full bg-black object-contain"
+                            />
+                          ) : (
+                            <img
+                              src={media.url}
+                              alt="BharatGram post"
+                              loading="lazy"
+                              className="max-h-[680px] w-full object-contain"
+                            />
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                    <div className="pointer-events-none absolute bottom-3 right-3 z-10">
+                      <PostViewTracker
+                        postId={post.id}
+                        userId={userId}
+                        ownerId={post.user_id}
+                        postType={post.post_type}
+                      />
+                    </div>
                   </div>
                 )}
 
@@ -1864,15 +1874,17 @@ export default function FeedPage() {
                   </div>
                 )}
 
-                {/* Keep view tracking active; its count is intentionally hidden for now. */}
-                <span className="hidden">
-                  <PostViewTracker
-                    postId={post.id}
-                    userId={userId}
-                    ownerId={post.user_id}
-                    postType={post.post_type}
-                  />
-                </span>
+                {/* Text-only posts show their view count beneath the post content. */}
+                {post.media.length === 0 && (
+                  <div className="flex justify-end px-4 pb-2">
+                    <PostViewTracker
+                      postId={post.id}
+                      userId={userId}
+                      ownerId={post.user_id}
+                      postType={post.post_type}
+                    />
+                  </div>
+                )}
 
                 {commentOpen.includes(post.id) && (
                   <div className="border-t border-slate-100 bg-slate-50/80 p-4">
