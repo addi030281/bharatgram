@@ -1,0 +1,45 @@
+name: Compare BharatGram APK signing certificates
+
+on:
+  push:
+    branches:
+      - "feature/native-mobile-foundation"
+    paths:
+      - ".github/workflows/compare-apk-signing.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare-signing:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download existing test APKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 "https://github.com/${GITHUB_REPOSITORY}/releases/download/bharatgram-mobile-test-4/app-release.apk" -o test-4.apk
+          curl -fL --retry 3 "https://github.com/${GITHUB_REPOSITORY}/releases/download/bharatgram-mobile-test-7/app-release.apk" -o test-7.apk
+          sha256sum test-4.apk test-7.apk
+      - name: Verify and compare Android signing certificates
+        shell: bash
+        run: |
+          set -euo pipefail
+          APKSIGNER="$(find "${ANDROID_HOME}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          "$APKSIGNER" verify --print-certs test-4.apk | tee test-4-certificate.txt
+          "$APKSIGNER" verify --print-certs test-7.apk | tee test-7-certificate.txt
+          CERT4="$(grep -i 'Signer #1 certificate SHA-256 digest' test-4-certificate.txt | head -n 1 | sed 's/.*: //')"
+          CERT7="$(grep -i 'Signer #1 certificate SHA-256 digest' test-7-certificate.txt | head -n 1 | sed 's/.*: //')"
+          if [ -z "$CERT4" ] || [ -z "$CERT7" ]; then
+            echo "Could not extract both signing certificate fingerprints."
+            exit 1
+          fi
+          echo "TEST4_CERT_SHA256=$CERT4"
+          echo "TEST7_CERT_SHA256=$CERT7"
+          if [ "$CERT4" = "$CERT7" ]; then
+            echo "RESULT=SAME_SIGNING_CERTIFICATE"
+          else
+            echo "RESULT=DIFFERENT_SIGNING_CERTIFICATES"
+          fi
