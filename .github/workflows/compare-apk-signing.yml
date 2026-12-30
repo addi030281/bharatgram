@@ -31,16 +31,14 @@ jobs:
           test -x "$APKSIGNER"
           "$APKSIGNER" verify --print-certs test-4.apk | tee test-4-certificate.txt
           "$APKSIGNER" verify --print-certs test-7.apk | tee test-7-certificate.txt
-          CERT4="$(grep -i 'Signer #1 certificate SHA-256 digest' test-4-certificate.txt | head -n 1 | sed 's/.*: //')"
-          CERT7="$(grep -i 'Signer #1 certificate SHA-256 digest' test-7-certificate.txt | head -n 1 | sed 's/.*: //')"
-          if [ -z "$CERT4" ] || [ -z "$CERT7" ]; then
-            echo "Could not extract both signing certificate fingerprints."
-            exit 1
-          fi
+          CERT4="$(grep -i 'certificate SHA-256 digest:' test-4-certificate.txt | head -n 1 | sed 's/.*digest: //')"
+          CERT7="$(grep -i 'certificate SHA-256 digest:' test-7-certificate.txt | head -n 1 | sed 's/.*digest: //')"
+          test -n "$CERT4"
+          test -n "$CERT7"
           echo "TEST4_CERT_SHA256=$CERT4"
           echo "TEST7_CERT_SHA256=$CERT7"
-          if [ "$CERT4" = "$CERT7" ]; then
-            echo "RESULT=SAME_SIGNING_CERTIFICATE"
-          else
+          if [ "$CERT4" != "$CERT7" ]; then
             echo "RESULT=DIFFERENT_SIGNING_CERTIFICATES"
+            exit 1
           fi
+          echo "RESULT=SAME_SIGNING_CERTIFICATE"
