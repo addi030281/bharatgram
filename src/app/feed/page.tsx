@@ -223,6 +223,62 @@ export default function FeedPage() {
   const [shareMenuPostId, setShareMenuPostId] = useState<string | null>(null);
   const [fullscreenVideo, setFullscreenVideo] = useState<{ postId: string; mediaId: string } | null>(null);
 
+  // Make feed overlays part of browser history so the phone's Back button
+  // dismisses the active overlay before leaving the current page.
+  const overlayHistoryStack = useRef<string[]>([]);
+
+  function openHistoryOverlay(key: string) {
+    const state = {
+      ...(window.history.state || {}),
+      __bharatgramOverlay: key,
+      __bharatgramScrollY: window.scrollY,
+    };
+    window.history.pushState(state, "", window.location.href);
+    overlayHistoryStack.current.push(key);
+  }
+
+  function dismissHistoryOverlay(key: string, fallback: () => void) {
+    if (overlayHistoryStack.current.at(-1) === key) {
+      window.history.back();
+    } else {
+      fallback();
+    }
+  }
+
+  useEffect(() => {
+    const handleOverlayBack = (event: PopStateEvent) => {
+      const activeKey = overlayHistoryStack.current.at(-1);
+      // Moving forward/backward between route entries must not dismiss an
+      // overlay that is already the destination entry.
+      if (!activeKey || event.state?.__bharatgramOverlay === activeKey) return;
+
+      overlayHistoryStack.current.pop();
+
+      if (activeKey === "fullscreen-video") {
+        setFullscreenVideo(null);
+      } else if (activeKey === "story-viewer") {
+        const story = getCurrentStory();
+        if (story) void recordStoryEvent(story, "story_exit");
+        setActiveStoryGroup(null);
+        setActiveStoryIndex(0);
+        setActiveMediaIndex(0);
+      } else if (activeKey.startsWith("comments:")) {
+        const postId = activeKey.slice("comments:".length);
+        setCommentOpen((current) => current.filter((id) => id !== postId));
+      } else if (activeKey.startsWith("share:")) {
+        setShareMenuPostId(null);
+      }
+
+      const restoreY = Number(event.state?.__bharatgramScrollY);
+      if (Number.isFinite(restoreY)) {
+        window.requestAnimationFrame(() => window.scrollTo(0, restoreY));
+      }
+    };
+
+    window.addEventListener("popstate", handleOverlayBack);
+    return () => window.removeEventListener("popstate", handleOverlayBack);
+  }, [stories, activeStoryGroup, activeStoryIndex, userId]);
+
   // Keep feed, full-screen and Story playback mutually exclusive.
   const pauseOtherVideos = (activeVideo: HTMLVideoElement) => {
     document.querySelectorAll("video").forEach((video) => {
@@ -239,7 +295,7 @@ export default function FeedPage() {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setFullscreenVideo(null);
+      if (event.key === "Escape") dismissHistoryOverlay("fullscreen-video", () => setFullscreenVideo(null));
     };
     document.addEventListener("keydown", closeOnEscape);
 
@@ -925,6 +981,7 @@ export default function FeedPage() {
   }
 
   function openStoryViewer(groupIndex: number) {
+    openHistoryOverlay("story-viewer");
     setActiveStoryGroup(groupIndex);
     setActiveStoryIndex(0);
     setActiveMediaIndex(0);
@@ -955,15 +1012,13 @@ export default function FeedPage() {
   }
 
   function closeStoryViewer(recordExit = true) {
-    const story = getCurrentStory();
-
-    if (recordExit && story) {
-      void recordStoryEvent(story, "story_exit");
-    }
-
-    setActiveStoryGroup(null);
-    setActiveStoryIndex(0);
-    setActiveMediaIndex(0);
+    dismissHistoryOverlay("story-viewer", () => {
+      const story = getCurrentStory();
+      if (recordExit && story) void recordStoryEvent(story, "story_exit");
+      setActiveStoryGroup(null);
+      setActiveStoryIndex(0);
+      setActiveMediaIndex(0);
+    });
   }
 
   function nextStory() {
@@ -1259,7 +1314,13 @@ export default function FeedPage() {
   }
 
   function sharePost(postId: string) {
-    setShareMenuPostId((current) => current === postId ? null : postId);
+    if (shareMenuPostId === postId) {
+      dismissHistoryOverlay(`share:${postId}`, () => setShareMenuPostId(null));
+      return;
+    }
+    if (shareMenuPostId) dismissHistoryOverlay(`share:${shareMenuPostId}`, () => setShareMenuPostId(null));
+    openHistoryOverlay(`share:${postId}`);
+    setShareMenuPostId(postId);
   }
 
   async function shareWithDevice(postId: string) {
@@ -1297,11 +1358,14 @@ export default function FeedPage() {
 
 
   function toggleComments(postId: string) {
-    setCommentOpen((current) =>
-      current.includes(postId)
-        ? current.filter((id) => id !== postId)
-        : [...current, postId]
-    );
+    if (commentOpen.includes(postId)) {
+      dismissHistoryOverlay(`comments:${postId}`, () =>
+        setCommentOpen((current) => current.filter((id) => id !== postId))
+      );
+      return;
+    }
+    openHistoryOverlay(`comments:${postId}`);
+    setCommentOpen((current) => [...current, postId]);
   }
 
   const inputClass =
@@ -1734,7 +1798,7 @@ export default function FeedPage() {
                               onPlay={(event) => pauseOtherVideos(event.currentTarget)}
                               onClick={(event) => {
                                 pauseOtherVideos(event.currentTarget);
-                                setFullscreenVideo({ postId: post.id, mediaId: media.id });
+                                openHistoryOverlay("fullscreen-video");\n                                setFullscreenVideo({ postId: post.id, mediaId: media.id });
                               }}
                               className="max-h-[680px] w-full cursor-pointer bg-black object-contain"
                               aria-label="Open video in full screen"
@@ -2325,7 +2389,7 @@ export default function FeedPage() {
           >
             <button
               type="button"
-              onClick={() => setFullscreenVideo(null)}
+              onClick={() => dismissHistoryOverlay("fullscreen-video", () => setFullscreenVideo(null))}
               className="absolute left-4 top-4 z-30 flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-3xl text-white backdrop-blur-sm"
               aria-label="Close video viewer"
             >
@@ -2451,7 +2515,7 @@ export default function FeedPage() {
                 <div className="absolute bottom-24 right-20 z-40 w-64 rounded-2xl border border-white/15 bg-slate-950/95 p-3 text-white shadow-2xl backdrop-blur sm:bottom-1/2 sm:right-24 sm:translate-y-1/2">
                   <div className="mb-2 flex items-center justify-between">
                     <p className="text-sm font-bold">Share this video</p>
-                    <button type="button" onClick={() => setShareMenuPostId(null)} aria-label="Close share options" className="px-2 text-xl">×</button>
+                    <button type="button" onClick={() => dismissHistoryOverlay(`share:${activePost.id}`, () => setShareMenuPostId(null))} aria-label="Close share options" className="px-2 text-xl">×</button>
                   </div>
                   <button type="button" onClick={() => copyPostLink(activePost.id)} className="w-full rounded-xl bg-white/10 px-3 py-3 text-left text-sm">Copy post link</button>
                   <button type="button" onClick={() => shareWithDevice(activePost.id)} className="mt-2 w-full rounded-xl bg-white px-3 py-3 text-sm font-semibold text-slate-900">Share with apps on this device</button>
