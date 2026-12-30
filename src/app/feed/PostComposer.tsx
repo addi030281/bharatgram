@@ -1,50 +1,55 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type PointerEvent } from "react";
 import { supabase } from "@/lib/supabase";
 
-type PostMode = "photo" | "carousel" | "video";
-type CreateTab = "live" | "reel" | "story" | "post";
+type CreateTab = "post" | "story" | "reel" | "live";
+type SelectedMedia = { file: File; previewUrl: string };
+type FilterName = "normal" | "warm" | "mono" | "vivid";
+type RatioName = "original" | "square" | "portrait" | "landscape";
 
 type PostComposerProps = {
   userId: string;
   onClose: () => void;
   onPublished: () => Promise<void>;
   onSelectStory?: () => void;
-  onUnavailableMode?: (mode: "live" | "reel") => void;
+  onUnavailableMode?: (mode: "live") => void;
 };
 
-type SelectedMedia = { file: File; previewUrl: string };
-
 const MAX_FILE_SIZE = 50 * 1024 * 1024;
-const MAX_CAROUSEL_ITEMS = 10;
-const ACCEPTED_PHOTOS = ["image/jpeg", "image/png", "image/webp"];
-const ACCEPTED_VIDEOS = ["video/mp4", "video/quicktime", "video/webm"];
+const MAX_ITEMS = 10;
+const PHOTOS = ["image/jpeg", "image/png", "image/webp"];
+const VIDEOS = ["video/mp4", "video/quicktime", "video/webm"];
 
-export default function PostComposer({
-  userId,
-  onClose,
-  onPublished,
-  onSelectStory,
-  onUnavailableMode,
-}: PostComposerProps) {
-
+export default function PostComposer({ userId, onClose, onPublished, onSelectStory, onUnavailableMode }: PostComposerProps) {
   const [activeTab, setActiveTab] = useState<CreateTab>("post");
-  const [caption, setCaption] = useState("");
+  const [step, setStep] = useState<"camera" | "edit">("camera");
   const [media, setMedia] = useState<SelectedMedia[]>([]);
+  const [caption, setCaption] = useState("");
+  const [audioFile, setAudioFile] = useState<File | null>(null);
+  const [overlayFile, setOverlayFile] = useState<File | null>(null);
+  const [overlayPreview, setOverlayPreview] = useState("");
+  const [overlayText, setOverlayText] = useState("");
+  const [filter, setFilter] = useState<FilterName>("normal");
+  const [ratio, setRatio] = useState<RatioName>("original");
+  const [fitMode, setFitMode] = useState<"cover" | "contain">("cover");
+  const [cameraFacing, setCameraFacing] = useState<"environment" | "user">("environment");
+  const [cameraReady, setCameraReady] = useState(false);
+  const [recording, setRecording] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [message, setMessage] = useState("");
   const [cameraError, setCameraError] = useState("");
-  const [cameraReady, setCameraReady] = useState(false);
-  const [cameraFacing, setCameraFacing] = useState<"environment" | "user">("environment");
-  const [toolPanel, setToolPanel] = useState<"text" | "editor" | "caption" | null>(null);
-  const [fitMode, setFitMode] = useState<"cover" | "contain">("cover");
-  const [expandedPreview, setExpandedPreview] = useState(false);
-  const [step, setStep] = useState<"capture" | "preview">("capture");
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const [editorTool, setEditorTool] = useState<"text" | "filters" | "ratio" | "editor" | null>(null);
+  const cameraRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const pressTimerRef = useRef<number | null>(null);
+  const longPressRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const previewUrls = useRef<string[]>([]);
+  const overlayInputRef = useRef<HTMLInputElement>(null);
+  const audioInputRef = useRef<HTMLInputElement>(null);
+  const previewUrlsRef = useRef<string[]>([]);
 
   const stopCamera = useCallback(() => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -54,119 +59,177 @@ export default function PostComposer({
 
   const startCamera = useCallback(async () => {
     if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraError("Camera access is not available in this browser. You can still choose photos or videos from your gallery.");
+      setCameraError("Camera access is not supported in this browser. You can still choose media from your gallery.");
       return;
     }
     stopCamera();
     setCameraError("");
+    const video = { facingMode: { ideal: cameraFacing }, width: { ideal: 1920 }, height: { ideal: 1080 } };
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: { facingMode: { ideal: cameraFacing }, width: { ideal: 1920 }, height: { ideal: 1080 } },
-      });
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video, audio: true });
+      } catch {
+        stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
+      }
       streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play().catch(() => undefined);
+      if (cameraRef.current) {
+        cameraRef.current.srcObject = stream;
+        await cameraRef.current.play().catch(() => undefined);
       }
       setCameraReady(true);
     } catch (error) {
-      console.warn("BharatGram camera access:", error);
-      setCameraError("Camera permission was not granted. Allow camera access in your browser, or choose media from your gallery below.");
+      console.warn("Camera permission:", error);
+      setCameraError("Allow camera access in your browser settings, or choose photos and videos from your gallery.");
     }
   }, [cameraFacing, stopCamera]);
 
   useEffect(() => {
-    if (media.length === 0) void startCamera();
-  }, [startCamera, media.length]);
+    if (step === "camera") void startCamera();
+  }, [step, media.length, startCamera]);
 
   useEffect(() => {
-    return () => {
-      streamRef.current?.getTracks().forEach((track) => track.stop());
-      previewUrls.current.forEach((url) => URL.revokeObjectURL(url));
-      previewUrls.current = [];
-    };
-  }, []);
-
-  useEffect(() => {
-    if (videoRef.current && streamRef.current) {
-      videoRef.current.srcObject = streamRef.current;
-      void videoRef.current.play().catch(() => undefined);
+    if (cameraRef.current && streamRef.current) {
+      cameraRef.current.srcObject = streamRef.current;
+      void cameraRef.current.play().catch(() => undefined);
     }
   }, [cameraReady]);
 
+  useEffect(() => () => {
+    if (pressTimerRef.current !== null) window.clearTimeout(pressTimerRef.current);
+    if (recorderRef.current?.state === "recording") recorderRef.current.stop();
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    previewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+  }, []);
+
   function makePreview(file: File): SelectedMedia {
     const previewUrl = URL.createObjectURL(file);
-    previewUrls.current.push(previewUrl);
+    previewUrlsRef.current.push(previewUrl);
     return { file, previewUrl };
   }
 
   function revokePreview(url: string) {
     URL.revokeObjectURL(url);
-    previewUrls.current = previewUrls.current.filter((item) => item !== url);
+    previewUrlsRef.current = previewUrlsRef.current.filter((item) => item !== url);
   }
 
-  function handleFiles(event: ChangeEvent<HTMLInputElement>) {
-    const selected = Array.from(event.target.files || []);
-    event.target.value = "";
-    if (!selected.length) return;
-
+  function addMedia(files: File[]) {
+    if (!files.length) return;
     const valid: SelectedMedia[] = [];
-    for (const file of selected) {
-      const isPhoto = ACCEPTED_PHOTOS.includes(file.type);
-      const isVideo = ACCEPTED_VIDEOS.includes(file.type);
+    for (const file of files) {
+      const isPhoto = PHOTOS.includes(file.type);
+      const isVideo = VIDEOS.includes(file.type);
       if (!isPhoto && !isVideo) {
-        setMessage(`${file.name}: Choose a JPG, PNG, WEBP, MP4, MOV or WEBM file.`);
+        setMessage(file.name + ": choose a JPG, PNG, WEBP, MP4, MOV or WEBM file.");
+        continue;
+      }
+      if (activeTab === "reel" && !isVideo) {
+        setMessage("A Reel must be a video. Please select a video clip.");
         continue;
       }
       if (file.size > MAX_FILE_SIZE) {
-        setMessage(`${file.name}: Maximum file size is 50 MB.`);
+        setMessage(file.name + ": maximum file size is 50 MB.");
         continue;
       }
       valid.push(makePreview(file));
     }
     if (!valid.length) return;
-
     setMedia((current) => {
-      const combined = [...current, ...valid];
-      const limited = combined.slice(0, MAX_CAROUSEL_ITEMS);
-      combined.slice(MAX_CAROUSEL_ITEMS).forEach((item) => revokePreview(item.previewUrl));
-      if (combined.length > MAX_CAROUSEL_ITEMS) setMessage("You can select up to 10 photos or videos.");
-      setMessage("");
-      return limited;
+      const next = activeTab === "reel" ? valid.slice(0, 1) : [...current, ...valid].slice(0, MAX_ITEMS);
+      if (activeTab !== "reel" && current.length + valid.length > MAX_ITEMS) setMessage("You can select up to 10 items.");
+      return next;
     });
-    stopCamera();
+    setMessage("");
+  }
+
+  function handleGallery(event: ChangeEvent<HTMLInputElement>) {
+    addMedia(Array.from(event.target.files || []));
+    event.target.value = "";
   }
 
   function capturePhoto() {
-    const video = videoRef.current;
-    if (!video || !cameraReady || video.videoWidth === 0) {
-      setMessage("The camera is not ready yet. Please wait a moment.");
+    const camera = cameraRef.current;
+    if (!camera || !cameraReady || camera.videoWidth === 0) {
+      setMessage("The camera is starting. Please wait a moment and try again.");
+      return;
+    }
+    if (activeTab === "reel") {
+      setMessage("For a Reel, press and hold the shutter to record a video.");
       return;
     }
     const canvas = document.createElement("canvas");
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
+    canvas.width = camera.videoWidth;
+    canvas.height = camera.videoHeight;
     const context = canvas.getContext("2d");
     if (!context) return;
-    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    context.drawImage(camera, 0, 0, canvas.width, canvas.height);
     canvas.toBlob((blob) => {
       if (!blob) return;
-      const file = new File([blob], `bharatgram-${Date.now()}.jpg`, { type: "image/jpeg" });
-      setMedia((current) => {
-        const next = [...current, makePreview(file)].slice(0, MAX_CAROUSEL_ITEMS);
-        return next;
-      });
+      const file = new File([blob], "bharatgram-" + Date.now() + ".jpg", { type: "image/jpeg" });
+      setMedia((current) => [...current, makePreview(file)].slice(0, MAX_ITEMS));
       setMessage("");
-    }, "image/jpeg", 0.92);
+    }, "image/jpeg", 0.94);
+  }
+
+  function beginRecording() {
+    const stream = streamRef.current;
+    if (!stream || typeof MediaRecorder === "undefined") {
+      setMessage("Video recording is not supported by this browser. Choose a video from your gallery instead.");
+      return;
+    }
+    try {
+      const mimeType = ["video/mp4;codecs=h264,aac", "video/webm;codecs=vp8,opus", "video/webm"].find((type) => MediaRecorder.isTypeSupported(type));
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      chunksRef.current = [];
+      recorder.ondataavailable = (event) => { if (event.data.size) chunksRef.current.push(event.data); };
+      recorder.onstop = () => {
+        const type = recorder.mimeType || "video/webm";
+        const extension = type.includes("mp4") ? "mp4" : "webm";
+        const blob = new Blob(chunksRef.current, { type });
+        if (blob.size > 0) {
+          const file = new File([blob], "bharatgram-reel-" + Date.now() + "." + extension, { type });
+          setMedia((current) => activeTab === "reel" ? [makePreview(file)] : [...current, makePreview(file)].slice(0, MAX_ITEMS));
+        }
+        chunksRef.current = [];
+        setRecording(false);
+      };
+      recorderRef.current = recorder;
+      recorder.start(250);
+      setRecording(true);
+      setMessage("Recording… release the shutter to finish.");
+    } catch (error) {
+      console.error("Video recording failed:", error);
+      setMessage("Could not start video recording. Please try your gallery instead.");
+    }
+  }
+
+  function handleShutterDown(event: PointerEvent<HTMLButtonElement>) {
+    event.preventDefault();
+    longPressRef.current = false;
+    pressTimerRef.current = window.setTimeout(() => {
+      longPressRef.current = true;
+      beginRecording();
+    }, 260);
+  }
+
+  function handleShutterUp(event: PointerEvent<HTMLButtonElement>) {
+    event.preventDefault();
+    if (pressTimerRef.current !== null) {
+      window.clearTimeout(pressTimerRef.current);
+      pressTimerRef.current = null;
+    }
+    if (longPressRef.current) {
+      if (recorderRef.current?.state === "recording") recorderRef.current.stop();
+    } else {
+      capturePhoto();
+    }
   }
 
   function removeMedia(index: number) {
     setMedia((current) => {
       const item = current[index];
       if (item) revokePreview(item.previewUrl);
-      const next = current.filter((_, currentIndex) => currentIndex !== index);
-      return next;
+      return current.filter((_, i) => i !== index);
     });
   }
 
@@ -176,169 +239,199 @@ export default function PostComposer({
       onSelectStory?.();
       return;
     }
-    if (tab === "reel" || tab === "live") {
-      onUnavailableMode?.(tab);
+    if (tab === "live") {
+      onUnavailableMode?.("live");
       return;
     }
-    setActiveTab(tab);
+    if (tab === "reel") {
+      setActiveTab("reel");
+      setMedia((current) => {
+        current.forEach((item) => revokePreview(item.previewUrl));
+        return [];
+      });
+      setMessage("");
+      return;
+    }
+    setActiveTab("post");
     setMessage("");
   }
 
-  async function publishPost() {
+  async function publish() {
     if (!userId || publishing) return;
     if (!media.length) {
-      setMessage("Capture a photo or choose media from your gallery first.");
+      setMessage(activeTab === "reel" ? "Record or select a video for your Reel." : "Take a photo or select media from your gallery.");
+      return;
+    }
+    if (activeTab === "reel" && (media.length !== 1 || !media[0].file.type.startsWith("video/"))) {
+      setMessage("Please select one video for your Reel.");
       return;
     }
     setPublishing(true);
     setMessage("");
-    const uploadPaths: string[] = [];
-    let createdPostId = "";
+    const uploaded: string[] = [];
+    let audioPath: string | null = null;
+    let overlayPath: string | null = null;
+    let postId = "";
     try {
-      const uploadFolder = crypto.randomUUID();
-      for (let index = 0; index < media.length; index++) {
+      const folder = crypto.randomUUID();
+      for (let index = 0; index < media.length; index += 1) {
         const item = media[index];
-        const safeName = item.file.name.replace(/[^\w.-]+/g, "_");
-        const storagePath = `${userId}/${uploadFolder}/${index}-${safeName}`;
-        const { error } = await supabase.storage.from("posts").upload(storagePath, item.file, {
-          contentType: item.file.type,
-          upsert: false,
-        });
+        const safeName = item.file.name.replace(/[^\\w.-]+/g, "_");
+        const path = userId + "/" + folder + "/" + index + "-" + safeName;
+        const { error } = await supabase.storage.from("posts").upload(path, item.file, { contentType: item.file.type, upsert: false });
         if (error) throw error;
-        uploadPaths.push(storagePath);
+        uploaded.push(path);
       }
-
-      const postType: PostMode = media.length > 1 ? "carousel" : media[0].file.type.startsWith("video/") ? "video" : "photo";
-      const { data: post, error: postError } = await supabase
-        .from("posts")
-        .insert({ user_id: userId, post_type: postType, content: caption.trim() || null })
-        .select("id")
-        .single();
+      if (audioFile) {
+        audioPath = userId + "/" + folder + "/audio-" + audioFile.name.replace(/[^\\w.-]+/g, "_");
+        const { error } = await supabase.storage.from("posts").upload(audioPath, audioFile, { contentType: audioFile.type, upsert: false });
+        if (error) throw error;
+        uploaded.push(audioPath);
+      }
+      if (overlayFile) {
+        overlayPath = userId + "/" + folder + "/overlay-" + overlayFile.name.replace(/[^\\w.-]+/g, "_");
+        const { error } = await supabase.storage.from("posts").upload(overlayPath, overlayFile, { contentType: overlayFile.type, upsert: false });
+        if (error) throw error;
+        uploaded.push(overlayPath);
+      }
+      const postType = activeTab === "reel" ? "reel" : media.length > 1 ? "carousel" : media[0].file.type.startsWith("video/") ? "video" : "photo";
+      const { data: post, error: postError } = await supabase.from("posts").insert({
+        user_id: userId,
+        post_type: postType,
+        content: caption.trim() || null,
+        audio_storage_path: audioPath,
+        overlay_storage_path: overlayPath,
+        editor_settings: { filter, ratio, fitMode, overlayText },
+      }).select("id").single();
       if (postError) throw postError;
-      createdPostId = post.id;
-
+      postId = post.id;
       const mediaRows = media.map((item, index) => ({
-        post_id: createdPostId,
+        post_id: postId,
         media_type: item.file.type.startsWith("video/") ? "video" : "photo",
-        storage_path: uploadPaths[index],
+        storage_path: uploaded[index],
         position: index,
       }));
       const { error: mediaError } = await supabase.from("post_media").insert(mediaRows);
       if (mediaError) throw mediaError;
-
       stopCamera();
       await onPublished();
       onClose();
     } catch (error) {
-      console.error("BharatGram post publishing error:", error);
-      if (createdPostId) await supabase.from("posts").delete().eq("id", createdPostId);
-      if (uploadPaths.length) await supabase.storage.from("posts").remove(uploadPaths);
-      setMessage(error instanceof Error ? error.message : "Unable to publish your post. Please try again.");
+      console.error("BharatGram publishing error:", error);
+      if (postId) await supabase.from("posts").delete().eq("id", postId);
+      if (uploaded.length) await supabase.storage.from("posts").remove(uploaded);
+      setMessage(error instanceof Error ? error.message : "Unable to publish. Please try again.");
     } finally {
       setPublishing(false);
     }
   }
 
-  const selectedPreview = media[media.length - 1];
+  const currentMedia = media[media.length - 1];
+  const filterStyle = filter === "warm" ? "sepia(.22) saturate(1.2)" : filter === "mono" ? "grayscale(1)" : filter === "vivid" ? "saturate(1.65) contrast(1.08)" : "none";
+  const ratioClass = ratio === "square" ? "aspect-square" : ratio === "portrait" ? "aspect-[4/5]" : ratio === "landscape" ? "aspect-[1.91/1]" : "max-h-full";
+  const galleryAccept = activeTab === "reel" ? "video/mp4,video/quicktime,video/webm" : "image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm";
 
   return (
-    <div className="fixed inset-0 z-[110] flex h-[100dvh] w-screen flex-col overflow-hidden bg-black text-white" role="dialog" aria-modal="true" aria-label="Create a post">
-      <header className="z-20 flex h-14 shrink-0 items-center justify-between border-b border-white/15 bg-black px-4">
-        <button type="button" onClick={onClose} disabled={publishing} aria-label="Close camera" className="flex h-10 w-10 items-center justify-center text-3xl text-white">×</button>
-        <div className="text-center">
-          <p className="text-sm font-bold">New post</p>
-          <p className="text-[10px] text-white/55">BharatGram camera</p>
-        </div>
-        <button type="button" onClick={() => setCameraFacing((current) => current === "environment" ? "user" : "environment")} className="rounded-full px-3 py-2 text-xs font-semibold text-white/90" aria-label="Switch camera">↻ Flip</button>
-      </header>
-
-      <div className="relative flex min-h-0 flex-1 flex-col bg-[#090909]">
-        <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
-          {selectedPreview ? (
-            selectedPreview.file.type.startsWith("video/") ? (
-              <video key={selectedPreview.previewUrl} src={selectedPreview.previewUrl} controls playsInline className={`${expandedPreview ? "absolute inset-0 h-full w-full" : "max-h-full max-w-full"} ${fitMode === "cover" ? "object-cover" : "object-contain"}`} />
-            ) : (
-              <img src={selectedPreview.previewUrl} alt="Selected post preview" className={`${expandedPreview ? "absolute inset-0 h-full w-full" : "max-h-full max-w-full"} ${fitMode === "cover" ? "object-cover" : "object-contain"}`} />
-            )
-          ) : (
-            <video ref={videoRef} autoPlay muted playsInline className="h-full w-full object-cover" />
-          )}
-
-          {!selectedPreview && !cameraReady && (
-            <div className="absolute inset-0 flex items-center justify-center px-8 text-center">
-              <div><div className="mb-3 text-5xl">📷</div><p className="text-sm font-semibold">Camera preview</p><p className="mt-2 text-xs text-white/60">Allow camera access or choose something from your gallery.</p></div>
+    <div className="fixed inset-0 z-[110] h-[100dvh] w-screen overflow-hidden bg-black text-white" role="dialog" aria-modal="true" aria-label="Create">
+      {step === "camera" ? (
+        <div className="relative flex h-full w-full flex-col bg-black">
+          <div className="relative min-h-0 flex-1 overflow-hidden bg-black">
+            <video ref={cameraRef} autoPlay muted playsInline className="absolute inset-0 h-full w-full object-cover" />
+            <div className="absolute left-4 right-4 top-[max(env(safe-area-inset-top),14px)] z-20 flex items-center justify-between">
+              <button type="button" onClick={onClose} disabled={publishing || recording} aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-full bg-black/35 text-3xl backdrop-blur">×</button>
+              <span className="h-11 w-11" />
             </div>
-          )}
-
-          <div className="absolute left-3 top-1/2 z-10 flex -translate-y-1/2 flex-col gap-3">
-            {([
-              ["text", "T", "Text"],
-              ["editor", "✧", "Editor"],
-              ["caption", "≡", "Caption"],
-            ] as const).map(([tool, icon, label]) => (
-              <button key={tool} type="button" onClick={() => setToolPanel((current) => current === tool ? null : tool)} className={`flex h-11 w-11 flex-col items-center justify-center rounded-2xl border text-[10px] font-semibold backdrop-blur-md ${toolPanel === tool ? "border-white bg-white text-black" : "border-white/25 bg-black/45 text-white"}`} aria-label={label}>
-                <span className="text-lg leading-5">{icon}</span><span>{label}</span>
-              </button>
-            ))}
+            {!cameraReady && (
+              <div className="absolute inset-0 flex items-center justify-center px-8 text-center">
+                <div><div className="mb-3 text-5xl">◉</div><p className="text-sm font-semibold">Opening camera…</p><p className="mt-2 text-xs text-white/60">{cameraError || "Allow camera access when your browser asks."}</p></div>
+              </div>
+            )}
+            {recording && <div className="absolute left-1/2 top-20 -translate-x-1/2 rounded-full bg-red-600/90 px-4 py-2 text-xs font-bold">● REC</div>}
+            {message && <p role="status" className="absolute bottom-4 left-4 right-4 rounded-xl bg-black/65 p-3 text-center text-xs text-white">{message}</p>}
           </div>
 
-          {toolPanel && (
-            <div className="absolute bottom-4 left-16 right-4 z-20 rounded-2xl border border-white/15 bg-black/80 p-3 shadow-xl backdrop-blur-xl">
-              <div className="mb-2 flex items-center justify-between"><p className="text-xs font-bold">{toolPanel === "text" ? "Text for your post" : toolPanel === "editor" ? "Preview editor" : "Write a caption"}</p><button type="button" onClick={() => setToolPanel(null)} className="text-lg">×</button></div>
-              {toolPanel === "editor" ? (
-                <div className="flex gap-2"><button type="button" onClick={() => setFitMode("cover")} className={`rounded-full px-4 py-2 text-xs font-bold ${fitMode === "cover" ? "bg-white text-black" : "bg-white/15"}`}>Fill</button><button type="button" onClick={() => setFitMode("contain")} className={`rounded-full px-4 py-2 text-xs font-bold ${fitMode === "contain" ? "bg-white text-black" : "bg-white/15"}`}>Fit</button></div>
-              ) : (
-                <textarea value={caption} onChange={(event) => setCaption(event.target.value)} rows={2} maxLength={5000} placeholder={toolPanel === "text" ? "Add text or a message to your post..." : "Write a caption..."} className="w-full resize-none rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-sm text-white outline-none placeholder:text-white/45" />
-              )}
+          <div className="shrink-0 bg-black px-5 pb-[max(env(safe-area-inset-bottom),14px)] pt-3">
+            <div className="mb-2 flex items-center justify-center gap-8">
+              <button type="button" onClick={() => fileInputRef.current?.click()} className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl border border-white/40 bg-white/10 text-2xl" aria-label="Open gallery">
+                {media[0] ? (media[0].file.type.startsWith("video/") ? <video src={media[0].previewUrl} className="h-full w-full object-cover" /> : <img src={media[0].previewUrl} alt="" className="h-full w-full object-cover" />) : "▧"}
+              </button>
+              <input ref={fileInputRef} type="file" accept={galleryAccept} multiple={activeTab !== "reel"} onChange={handleGallery} className="hidden" />
+              <button
+                type="button"
+                onPointerDown={handleShutterDown}
+                onPointerUp={handleShutterUp}
+                onPointerLeave={() => {
+                  if (pressTimerRef.current !== null) {
+                    window.clearTimeout(pressTimerRef.current);
+                    pressTimerRef.current = null;
+                  }
+                  if (recorderRef.current?.state === "recording") recorderRef.current.stop();
+                }}
+                onPointerCancel={() => {
+                  if (pressTimerRef.current !== null) {
+                    window.clearTimeout(pressTimerRef.current);
+                    pressTimerRef.current = null;
+                  }
+                  if (recorderRef.current?.state === "recording") recorderRef.current.stop();
+                }}
+                disabled={!cameraReady || publishing}
+                aria-label="Tap to take a photo or hold to record a video"
+                className="flex h-[76px] w-[76px] touch-none items-center justify-center rounded-full border-[5px] border-white bg-transparent disabled:opacity-40"
+              >
+                <span className={recording ? "h-8 w-8 rounded-md bg-red-500" : "h-[58px] w-[58px] rounded-full bg-white"} />
+              </button>
+              <button type="button" onClick={() => setCameraFacing((value) => value === "environment" ? "user" : "environment")} aria-label="Flip camera" className="flex h-14 w-14 items-center justify-center rounded-full bg-white/10 text-2xl">↻</button>
             </div>
-          )}
-        </div>
-
-        <div className="shrink-0 border-t border-white/10 bg-[#101010] px-4 pb-3 pt-3">
-          {message && <p role="alert" className="mb-2 text-center text-xs text-red-300">{message}</p>}
-          {cameraError && !selectedPreview && <p className="mb-2 text-center text-[11px] text-white/60">{cameraError}</p>}
-
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <button type="button" onClick={() => fileInputRef.current?.click()} className="flex min-w-0 items-center gap-2 rounded-xl bg-white/10 px-3 py-2 text-left text-xs font-semibold text-white hover:bg-white/15">
-              <span className="text-xl">▦</span><span><span className="block">Gallery</span><span className="block text-[10px] font-normal text-white/55">Recent photos & videos</span></span>
-            </button>
-            <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" multiple onChange={handleFiles} className="hidden" />
-            <div className="flex min-w-0 flex-1 items-center justify-center gap-2 overflow-x-auto">
-              {media.map((item, index) => (
-                <button key={item.previewUrl} type="button" onClick={() => setExpandedPreview(false)} className="relative h-11 w-11 shrink-0 overflow-hidden rounded-lg border-2 border-white/70">
-                  {item.file.type.startsWith("video/") ? <video src={item.previewUrl} className="h-full w-full object-cover" /> : <img src={item.previewUrl} alt="" className="h-full w-full object-cover" />}
-                  <span className="absolute bottom-0 right-0 rounded-tl bg-black/75 px-1 text-[9px]">{index + 1}</span>
-                  <span className="absolute right-0 top-0 flex h-4 w-4 items-center justify-center rounded-bl bg-black/80 text-[10px]" onClick={(event) => { event.stopPropagation(); removeMedia(index); }}>×</span>
+            {media.length > 0 && <div className="mb-2 flex justify-center gap-1 overflow-x-auto">{media.map((item, index) => <button key={item.previewUrl} type="button" onClick={() => removeMedia(index)} className="relative h-9 w-9 shrink-0 overflow-hidden rounded-md border border-white/60">{item.file.type.startsWith("video/") ? <video src={item.previewUrl} className="h-full w-full object-cover" /> : <img src={item.previewUrl} alt="" className="h-full w-full object-cover" />}<span className="absolute right-0 top-0 bg-black/70 px-1 text-[8px]">×</span></button>)}</div>}
+            <div className="mb-3 flex items-center justify-center gap-7">
+              {(["post", "story", "reel", "live"] as CreateTab[]).map((tab) => (
+                <button key={tab} type="button" onClick={() => chooseTab(tab)} className={"text-[11px] font-extrabold tracking-[.12em] " + (activeTab === tab ? "text-yellow-300" : "text-white/65")}>
+                  {tab.toUpperCase()}
                 </button>
               ))}
             </div>
-            <button type="button" onClick={selectedPreview ? () => setExpandedPreview((value) => !value) : capturePhoto} disabled={!selectedPreview && !cameraReady} aria-label={selectedPreview ? "Expand preview" : "Take photo"} className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-[5px] border-white bg-transparent disabled:opacity-40">
-              <span className="h-10 w-10 rounded-full bg-white" />
-            </button>
-          </div>
-
-          {expandedPreview && selectedPreview && <p className="mb-2 text-center text-[10px] text-white/60">Preview is selected. Tap the shutter to capture another photo when the camera is active, or use Gallery to add more.</p>}
-
-          <div className="grid grid-cols-4 border-t border-white/10 pt-2">
-            {([
-              ["live", "LIVE", "●"],
-              ["reel", "REEL", "▶"],
-              ["story", "STORY", "◉"],
-              ["post", "POST", "▣"],
-            ] as const).map(([tab, label, icon]) => (
-              <button key={tab} type="button" onClick={() => chooseTab(tab)} className={`flex flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-black tracking-wide ${activeTab === tab ? "text-yellow-300" : "text-white/65"}`}>
-                <span className="text-lg leading-5">{icon}</span>{label}
-                {activeTab === tab && <span className="h-0.5 w-5 rounded-full bg-yellow-300" />}
-              </button>
-            ))}
-          </div>
-
-          <div className="mt-2 flex items-center justify-between gap-3">
-            <p className="min-w-0 text-[10px] text-white/50">{media.length ? `${media.length} selected · up to 10 items` : "Capture or select media to continue"}</p>
-            <button type="button" onClick={() => { if (step === "capture") { setStep("preview"); setToolPanel("caption"); } else { void publishPost(); } }} disabled={publishing || media.length === 0} className="shrink-0 rounded-full bg-sky-500 px-6 py-2.5 text-sm font-bold text-white disabled:opacity-40">{publishing ? "Sharing..." : step === "preview" ? "Share post" : "Next"}</button>
+            <div className="flex min-h-10 items-center justify-between">
+              <p className="text-[10px] text-white/55">{recording ? "Release to stop recording" : activeTab === "reel" ? "Hold shutter to record a Reel" : "Tap shutter for photo · hold for video"}</p>
+              {media.length > 0 && <button type="button" onClick={() => { stopCamera(); setStep("edit"); }} className="rounded-full bg-white px-6 py-2.5 text-sm font-bold text-black">Next</button>}
+            </div>
           </div>
         </div>
-      </div>
+      ) : (
+        <div className="flex h-full flex-col bg-[#080808]">
+          <header className="flex h-14 shrink-0 items-center justify-between border-b border-white/10 px-4">
+            <button type="button" onClick={() => setStep("camera")} className="text-sm font-semibold">‹ Back</button>
+            <p className="text-sm font-bold">Edit {activeTab === "reel" ? "Reel" : "post"}</p>
+            <button type="button" onClick={() => void publish()} disabled={publishing} className="text-sm font-bold text-sky-400">{publishing ? "Sharing…" : "Share"}</button>
+          </header>
+          <div className="min-h-0 flex-1 overflow-y-auto p-4">
+            <div className="mx-auto flex w-full max-w-md flex-col gap-4">
+              <div className={"relative mx-auto flex w-full max-w-sm items-center justify-center overflow-hidden rounded-xl bg-black " + ratioClass} style={{ filter: filterStyle, maxHeight: "52vh" }}>
+                {currentMedia?.file.type.startsWith("video/") ? <video src={currentMedia.previewUrl} controls playsInline className="max-h-[52vh] w-full object-contain" /> : currentMedia ? <img src={currentMedia.previewUrl} alt="Edited media preview" className={"max-h-[52vh] w-full " + (fitMode === "cover" ? "object-cover" : "object-contain")} /> : null}
+                {overlayPreview && <img src={overlayPreview} alt="Image overlay" className="pointer-events-none absolute inset-1/4 h-1/2 w-1/2 object-contain drop-shadow-lg" />}
+                {overlayText && <span className="pointer-events-none absolute bottom-8 left-3 right-3 text-center text-2xl font-black text-white drop-shadow-[0_2px_5px_rgba(0,0,0,.9)]">{overlayText}</span>}
+              </div>
+              {media.length > 1 && <div className="flex gap-2 overflow-x-auto">{media.map((item, index) => <button key={item.previewUrl} type="button" onClick={() => setMedia((current) => [...current.slice(0, index), ...current.slice(index + 1), current[index]])} className="h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-white/30">{item.file.type.startsWith("video/") ? <video src={item.previewUrl} className="h-full w-full object-cover" /> : <img src={item.previewUrl} alt="" className="h-full w-full object-cover" />}</button>)}</div>}
+              <div className="grid grid-cols-4 gap-2">
+                {(["text", "filters", "ratio", "editor"] as const).map((tool) => <button key={tool} type="button" onClick={() => setEditorTool((current) => current === tool ? null : tool)} className={"rounded-xl px-2 py-3 text-xs font-bold capitalize " + (editorTool === tool ? "bg-white text-black" : "bg-white/10 text-white")}>{tool}</button>)}
+                <button type="button" onClick={() => fileInputRef.current?.click()} className="rounded-xl bg-white/10 px-2 py-3 text-xs font-bold">Add media</button>
+                <button type="button" onClick={() => audioInputRef.current?.click()} className="rounded-xl bg-white/10 px-2 py-3 text-xs font-bold">Audio</button>
+                <button type="button" onClick={() => overlayInputRef.current?.click()} className="rounded-xl bg-white/10 px-2 py-3 text-xs font-bold">Overlay image</button>
+                <input ref={audioInputRef} type="file" accept="audio/*" className="hidden" onChange={(event) => { const file = event.target.files?.[0] || null; if (file && file.size <= MAX_FILE_SIZE) setAudioFile(file); else if (file) setMessage("Audio files must be 50 MB or smaller."); event.target.value = ""; }} />
+                <input ref={overlayInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(event) => { const file = event.target.files?.[0] || null; if (file) { if (overlayPreview) revokePreview(overlayPreview); const url = URL.createObjectURL(file); previewUrlsRef.current.push(url); setOverlayPreview(url); setOverlayFile(file); } event.target.value = ""; }} />
+              </div>
+              {(audioFile || overlayFile) && <div className="flex flex-wrap gap-2 text-[11px] text-white/65">{audioFile && <span className="rounded-full bg-white/10 px-3 py-1">♫ {audioFile.name}</span>}{overlayFile && <span className="rounded-full bg-white/10 px-3 py-1">▧ {overlayFile.name}</span>}</div>}
+              {editorTool === "text" && <input value={overlayText} onChange={(event) => setOverlayText(event.target.value)} placeholder="Add text over your photo or video" className="w-full rounded-xl border border-white/20 bg-white/10 px-3 py-3 text-sm text-white outline-none" />}
+              {editorTool === "filters" && <div className="flex flex-wrap gap-2">{(["normal", "warm", "mono", "vivid"] as FilterName[]).map((value) => <button key={value} type="button" onClick={() => setFilter(value)} className={"rounded-full px-4 py-2 text-xs font-semibold capitalize " + (filter === value ? "bg-white text-black" : "bg-white/10")}>{value}</button>)}</div>}
+              {editorTool === "ratio" && <div className="flex flex-wrap gap-2">{(["original", "square", "portrait", "landscape"] as RatioName[]).map((value) => <button key={value} type="button" onClick={() => setRatio(value)} className={"rounded-full px-3 py-2 text-xs font-semibold capitalize " + (ratio === value ? "bg-white text-black" : "bg-white/10")}>{value}</button>)}</div>}
+              {editorTool === "editor" && <div className="flex gap-2"><button type="button" onClick={() => setFitMode("cover")} className={"rounded-full px-4 py-2 text-xs " + (fitMode === "cover" ? "bg-white text-black" : "bg-white/10")}>Fill</button><button type="button" onClick={() => setFitMode("contain")} className={"rounded-full px-4 py-2 text-xs " + (fitMode === "contain" ? "bg-white text-black" : "bg-white/10")}>Fit</button></div>}
+              <label className="text-xs font-bold text-white/80">Caption</label>
+              <textarea value={caption} onChange={(event) => setCaption(event.target.value)} rows={3} maxLength={5000} placeholder="Write a caption…" className="w-full resize-none rounded-xl border border-white/20 bg-white/10 px-3 py-3 text-sm text-white outline-none" />
+              {message && <p role="alert" className="text-xs text-red-300">{message}</p>}
+              <button type="button" onClick={() => void publish()} disabled={publishing} className="w-full rounded-full bg-sky-500 px-5 py-3 text-sm font-bold text-white disabled:opacity-40">{publishing ? "Sharing…" : activeTab === "reel" ? "Share Reel" : "Share post"}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
