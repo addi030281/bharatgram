@@ -520,7 +520,7 @@ export default function FeedPage() {
         authorName: author?.full_name || "BharatGram Member",
         username: author?.username || "member",
         avatarUrl: author?.avatar_url || "",
-        likes: postLikes.length,
+        likes: Math.max(0, postLikes.length - postDislikes.length),
         dislikes: postDislikes.length,
         reshares: postReshares.length,
         comments: mappedComments.filter(
@@ -1194,13 +1194,29 @@ export default function FeedPage() {
     if (!userId || busyPost) return;
 
     const wasLiked = post.liked;
-    const optimisticLikes = Math.max(0, post.likes + (wasLiked ? -1 : 1));
+    const wasDisliked = post.disliked;
+    // Likes show the net score: each dislike offsets one like. Switching
+    // from Dislike to Like therefore reverses the dislike and adds a like.
+    const optimisticLikes = Math.max(
+      0,
+      post.likes + (wasLiked ? -1 : wasDisliked ? 2 : 1)
+    );
+    const optimisticDislikes = Math.max(
+      0,
+      post.dislikes - (wasDisliked ? 1 : 0)
+    );
 
     // Update the feed and any open full-screen viewer immediately.
     setPosts((current) =>
       current.map((item) =>
         item.id === post.id
-          ? { ...item, liked: !wasLiked, likes: optimisticLikes }
+          ? {
+              ...item,
+              liked: !wasLiked,
+              disliked: wasDisliked ? false : item.disliked,
+              likes: optimisticLikes,
+              dislikes: optimisticDislikes,
+            }
           : item
       )
     );
@@ -1228,7 +1244,13 @@ export default function FeedPage() {
       setPosts((current) =>
         current.map((item) =>
           item.id === post.id
-            ? { ...item, liked: wasLiked, likes: post.likes }
+            ? {
+                ...item,
+                liked: wasLiked,
+                disliked: wasDisliked,
+                likes: post.likes,
+                dislikes: post.dislikes,
+              }
             : item
         )
       );
@@ -1242,13 +1264,30 @@ export default function FeedPage() {
     if (!userId || busyPost) return;
 
     const wasDisliked = post.disliked;
-    const optimisticDislikes = Math.max(0, post.dislikes + (wasDisliked ? -1 : 1));
+    const wasLiked = post.liked;
+    // A new dislike offsets one displayed like. If this replaces the
+    // user's own Like, removing that Like and adding the Dislike is a
+    // two-point net-score change, matching the database's exclusive votes.
+    const optimisticLikes = Math.max(
+      0,
+      post.likes + (wasDisliked ? 1 : wasLiked ? -2 : -1)
+    );
+    const optimisticDislikes = Math.max(
+      0,
+      post.dislikes + (wasDisliked ? -1 : 1)
+    );
 
     // Update the feed and any open full-screen viewer immediately.
     setPosts((current) =>
       current.map((item) =>
         item.id === post.id
-          ? { ...item, disliked: !wasDisliked, dislikes: optimisticDislikes }
+          ? {
+              ...item,
+              liked: wasLiked ? false : item.liked,
+              disliked: !wasDisliked,
+              likes: optimisticLikes,
+              dislikes: optimisticDislikes,
+            }
           : item
       )
     );
@@ -1276,7 +1315,13 @@ export default function FeedPage() {
       setPosts((current) =>
         current.map((item) =>
           item.id === post.id
-            ? { ...item, disliked: wasDisliked, dislikes: post.dislikes }
+            ? {
+                ...item,
+                liked: wasLiked,
+                disliked: wasDisliked,
+                likes: post.likes,
+                dislikes: post.dislikes,
+              }
             : item
         )
       );
