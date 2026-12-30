@@ -1508,7 +1508,7 @@ export default function FeedPage() {
   }
 
   async function publishComment(postId: string, parentCommentId?: string) {
-    const content = (parentCommentId ? replyText[parentCommentId] : commentText[postId] || "").trim();
+    const content = (parentCommentId ? replyText[parentCommentId] || "" : commentText[postId] || "").trim();
     if (!content || !userId || busyPost) return;
     setBusyPost(postId);
     try {
