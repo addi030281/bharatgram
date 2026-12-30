@@ -1541,7 +1541,7 @@ export default function FeedPage() {
 
   return (
     <main className="feed-redesign min-h-screen bg-transparent pb-20 text-slate-900 lg:pb-8">
-      <header className="sticky top-0 z-40 border-b border-white/60 bg-white/85 backdrop-blur-xl">
+      <header className="bharat-mobile-header sticky top-0 z-40 border-b border-white/60 bg-white/85 backdrop-blur-xl">
         <div className="mx-auto grid h-14 max-w-7xl grid-cols-[1fr_auto_1fr] items-center px-3 md:h-16 md:px-4 lg:px-8">
           <div className="flex items-center justify-self-start">
             <button
@@ -2258,9 +2258,9 @@ export default function FeedPage() {
       </div>
 
       {/* MOBILE NAVIGATION */}
-      <nav className="feed-redesign-mobile-nav fixed bottom-0 left-0 right-0 z-40 flex h-[58px] items-center justify-around border-t border-white/70 bg-white/95 px-2 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] backdrop-blur-xl lg:hidden" aria-label="Mobile navigation">
+      <nav className="feed-redesign-mobile-nav bharat-mobile-footer fixed bottom-0 left-0 right-0 z-40 flex h-[58px] items-center justify-around border-t border-white/70 bg-white/95 px-2 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] backdrop-blur-xl lg:hidden" aria-label="Mobile navigation">
         <button type="button" onClick={() => window.location.reload()} aria-label="Home" className="flex h-full min-w-0 flex-1 items-center justify-center text-slate-800">
-          <span className="text-[27px] leading-none">⌂</span>
+          <span className="text-[27px] leading-none">⌂</span><span className="bharat-nav-label">Home</span>
         </button>
         <button type="button" aria-label="Reels" onClick={() => {
           const videos = posts.flatMap((post) => post.media.filter((media) => media.media_type === "video").map((media) => ({ postId: post.id, mediaId: media.id })));
@@ -2271,18 +2271,18 @@ export default function FeedPage() {
             showNotice("No videos are available yet. Check back soon!");
           }
         }} className="flex h-full min-w-0 flex-1 items-center justify-center text-slate-800">
-          <span className="text-[25px] leading-none">▣</span>
+          <span className="text-[25px] leading-none">▣</span><span className="bharat-nav-label">Reels</span>
         </button>
         <Link href="/messages" aria-label="Messages" className="flex h-full min-w-0 flex-1 items-center justify-center text-slate-800">
-          <span className="text-[25px] leading-none">✉</span>
+          <span className="text-[25px] leading-none">✉</span><span className="bharat-nav-label">Messages</span>
         </Link>
         <Link href="/search" aria-label="Search" className="flex h-full min-w-0 flex-1 items-center justify-center text-slate-800">
-          <span className="text-[27px] leading-none">⌕</span>
+          <span className="text-[27px] leading-none">⌕</span><span className="bharat-nav-label">Search</span>
         </Link>
         <Link href="/profile" aria-label="Profile" className="flex h-full min-w-0 flex-1 items-center justify-center">
           <span className="flex h-7 w-7 items-center justify-center overflow-hidden rounded-full border-2 border-slate-800 bg-gradient-to-br from-orange-400 via-white to-green-500 text-xs font-bold text-slate-800">
             {userAvatar ? <img src={userAvatar} alt="" className="h-full w-full object-cover" /> : "●"}
-          </span>
+          </span><span className="bharat-nav-label">Profile</span>
         </Link>
       </nav>
       {/* STORY CREATION */}
