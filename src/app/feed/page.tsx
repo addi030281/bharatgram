@@ -892,31 +892,8 @@ export default function FeedPage() {
   }
 
   // Open the post creator in the requested mode.
-  function openPostComposer(
-    mode: "photo" | "carousel" | "video" = "photo"
-  ) {
-    setComposerMode(mode);
-    setCreateMenuOpen(false);
+  function openPostComposer() {
     setComposerOpen(true);
-  }
-
-  // Handle the five choices in the Create menu.
-  function handleCreateChoice(
-    choice: "photo" | "carousel" | "video" | "story" | "reel"
-  ) {
-    setCreateMenuOpen(false);
-
-    if (choice === "story") {
-      openStoryComposer();
-      return;
-    }
-
-    if (choice === "reel") {
-      showNotice("Reels are coming soon.");
-      return;
-    }
-
-    openPostComposer(choice);
   }
 
   function closeStoryComposer() {
