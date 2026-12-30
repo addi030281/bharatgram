@@ -180,7 +180,28 @@ export default function FeedPage() {
   const [posts, setPosts] = useState<Post[]>([]);
   const [feedTab, setFeedTab] = useState<"following" | "favorites">("following");
   const [feedMenuOpen, setFeedMenuOpen] = useState(false);
+  const feedMenuRef = useRef<HTMLDivElement>(null);
   const [followingUserIds, setFollowingUserIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!feedMenuOpen) return;
+
+    const closeOnOutsidePress = (event: PointerEvent) => {
+      if (feedMenuRef.current && !feedMenuRef.current.contains(event.target as Node)) {
+        setFeedMenuOpen(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setFeedMenuOpen(false);
+    };
+
+    document.addEventListener("pointerdown", closeOnOutsidePress);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsidePress);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [feedMenuOpen]);
   const [stories, setStories] = useState<StoryGroup[]>([]);
   const [viewedStoryIds, setViewedStoryIds] = useState<string[]>([]);
   const trackedStoryImpressions = useRef(new Set<string>());
@@ -1266,64 +1287,63 @@ export default function FeedPage() {
   return (
     <main className="feed-redesign min-h-screen bg-transparent pb-20 text-slate-900 lg:pb-8">
       <header className="sticky top-0 z-40 border-b border-white/60 bg-white/85 backdrop-blur-xl">
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-3 md:h-16 md:px-4 lg:px-8">
-          <div className="flex min-w-0 items-center gap-2">
-            <button type="button" onClick={() => setCreateMenuOpen(true)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-2xl font-light text-slate-900 hover:bg-slate-100" aria-label="Create">＋</button>
-            <Link href="/feed" className="text-xl font-black tracking-tight sm:text-2xl">
+        <div className="mx-auto grid h-14 max-w-7xl grid-cols-[1fr_auto_1fr] items-center px-3 md:h-16 md:px-4 lg:px-8">
+          <div className="flex items-center justify-self-start">
+            <button
+              type="button"
+              onClick={() => setCreateMenuOpen(true)}
+              className="flex h-9 w-9 items-center justify-center rounded-full text-3xl font-light leading-none text-slate-900 hover:bg-slate-100"
+              aria-label="Create"
+            >
+              ＋
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1 justify-self-center">
+            <Link href="/feed" className="whitespace-nowrap text-xl font-black tracking-tight sm:text-2xl">
               <span className="text-orange-600">Bharat</span>
               <span className="text-green-700">Gram</span>
             </Link>
-            <div className="relative">
-              <button type="button" onClick={() => setFeedMenuOpen((open) => !open)} aria-expanded={feedMenuOpen} aria-label="Choose feed" className="rounded-full px-2 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-100">⌄</button>
+            <div className="relative" ref={feedMenuRef}>
+              <button
+                type="button"
+                onClick={() => setFeedMenuOpen((open) => !open)}
+                aria-expanded={feedMenuOpen}
+                aria-label="Choose feed"
+                className="rounded-full px-2 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-100"
+              >
+                ⌄
+              </button>
               {feedMenuOpen && (
                 <div className="absolute left-0 top-10 z-[90] w-44 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-xl">
-                  <button type="button" onClick={() => { setFeedTab("following"); setFeedMenuOpen(false); }} className={`block w-full px-4 py-3 text-left text-sm ${feedTab === "following" ? "font-bold text-green-700" : "text-slate-700 hover:bg-slate-50"}`}>Following</button>
-                  <button type="button" onClick={() => { setFeedTab("favorites"); setFeedMenuOpen(false); }} className={`block w-full px-4 py-3 text-left text-sm ${feedTab === "favorites" ? "font-bold text-green-700" : "text-slate-700 hover:bg-slate-50"}`}>Favorites</button>
+                  <button
+                    type="button"
+                    onClick={() => { setFeedTab("following"); setFeedMenuOpen(false); }}
+                    className={`block w-full px-4 py-3 text-left text-sm ${feedTab === "following" ? "font-bold text-green-700" : "text-slate-700 hover:bg-slate-50"}`}
+                  >
+                    Following
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setFeedTab("favorites"); setFeedMenuOpen(false); }}
+                    className={`block w-full px-4 py-3 text-left text-sm ${feedTab === "favorites" ? "font-bold text-green-700" : "text-slate-700 hover:bg-slate-50"}`}
+                  >
+                    Favorites
+                  </button>
                 </div>
               )}
             </div>
           </div>
 
-          <div className="hidden w-80 md:block">
-            <input
-              type="search"
-              placeholder="Search BharatGram"
-              className="w-full rounded-xl bg-slate-100 px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-green-600"
-            />
-          </div>
-
-          <div className="flex items-center gap-4">
+          <div className="flex items-center justify-self-end">
             <button
-              onClick={() => showNotice("Messaging is coming soon.")}
-              className="text-2xl"
-              aria-label="Messages"
-            >
-              ✉
-            </button>
-
-            <button
+              type="button"
               onClick={() => showNotice("Notifications are coming soon.")}
-              className="text-2xl"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-2xl text-slate-900 hover:bg-slate-100"
               aria-label="Notifications"
             >
               ♡
             </button>
-
-            <Link
-              href="/profile"
-              className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-orange-400 via-white to-green-600 text-xs font-black ring-2 ring-white"
-              aria-label="Your profile"
-            >
-              {userAvatar ? (
-                <img
-                  src={userAvatar}
-                  alt=""
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                initials(userName)
-              )}
-            </Link>
           </div>
         </div>
       </header>
