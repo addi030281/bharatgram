@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   type ChangeEvent,
+  type ReactNode,
 } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -49,8 +50,11 @@ type Comment = {
   user_id: string;
   content: string;
   created_at: string;
+  parent_comment_id: string | null;
   authorName: string;
   username: string;
+  likes: number;
+  liked: boolean;
 };
 
 type Author = {
@@ -262,6 +266,9 @@ export default function FeedPage() {
   >("photo");
 
   const [commentText, setCommentText] = useState<Record<string, string>>({});
+  const [replyText, setReplyText] = useState<Record<string, string>>({});
+  const [replyComposerOpen, setReplyComposerOpen] = useState<Record<string, boolean>>({});
+  const [expandedCommentThreads, setExpandedCommentThreads] = useState<Record<string, boolean>>({});
   const [commentOpen, setCommentOpen] = useState<string[]>([]);
   const [shareMenuPostId, setShareMenuPostId] = useState<string | null>(null);
   const [fullscreenVideo, setFullscreenVideo] = useState<{ postId: string; mediaId: string } | null>(null);
@@ -511,7 +518,7 @@ export default function FeedPage() {
       supabase.from("post_dislikes").select("post_id, user_id").in("post_id", postIds),
       supabase
         .from("comments")
-        .select("id, post_id, user_id, content, created_at")
+        .select("id, post_id, user_id, content, created_at, parent_comment_id")
         .in("post_id", postIds)
         .order("created_at", { ascending: true }),
       supabase
@@ -535,6 +542,16 @@ export default function FeedPage() {
     const likes = likeResult.data || [];
     const dislikes = dislikeResult.data || [];
     const commentRows = commentResult.data || [];
+    const commentIds = commentRows.map((comment) => comment.id);
+    let commentLikeRows: Array<{ comment_id: string; user_id: string }> = [];
+    if (commentIds.length > 0) {
+      const { data: commentLikeData, error: commentLikeError } = await supabase
+        .from("comment_likes")
+        .select("comment_id, user_id")
+        .in("comment_id", commentIds);
+      if (commentLikeError) throw commentLikeError;
+      commentLikeRows = commentLikeData || [];
+    }
     const savedRows = savedResult.data || [];
     const repostRows = repostResult.data || [];
 
@@ -564,6 +581,8 @@ export default function FeedPage() {
         ...comment,
         authorName: author?.full_name || "BharatGram Member",
         username: author?.username || "member",
+        likes: commentLikeRows.filter((like) => like.comment_id === comment.id).length,
+        liked: commentLikeRows.some((like) => like.comment_id === comment.id && like.user_id === currentUserId),
       };
     });
 
@@ -1474,32 +1493,79 @@ export default function FeedPage() {
     }
   }
 
-  async function publishComment(postId: string) {
-    const content = (commentText[postId] || "").trim();
-
+  async function publishComment(postId: string, parentCommentId?: string) {
+    const content = (parentCommentId ? replyText[parentCommentId] : commentText[postId] || "").trim();
     if (!content || !userId || busyPost) return;
-
     setBusyPost(postId);
-
     try {
       const { error } = await supabase.from("comments").insert({
-        post_id: postId,
-        user_id: userId,
-        content,
+        post_id: postId, user_id: userId, content,
+        ...(parentCommentId ? { parent_comment_id: parentCommentId } : {}),
       });
-
       if (error) throw error;
-
-      setCommentText((current) => ({ ...current, [postId]: "" }));
-
+      if (parentCommentId) {
+        setReplyText((current) => ({ ...current, [parentCommentId]: "" }));
+        setReplyComposerOpen((current) => ({ ...current, [parentCommentId]: false }));
+        setExpandedCommentThreads((current) => ({ ...current, [parentCommentId]: true }));
+      } else {
+        setCommentText((current) => ({ ...current, [postId]: "" }));
+      }
       await refreshFeed(userId);
-      showNotice("Comment published!");
+      showNotice(parentCommentId ? "Reply published!" : "Comment published!");
     } catch (error) {
       console.error("Comment error:", error);
-      showNotice("Unable to publish your comment.");
-    } finally {
-      setBusyPost("");
-    }
+      showNotice(parentCommentId ? "Unable to publish your reply." : "Unable to publish your comment.");
+    } finally { setBusyPost(""); }
+  }
+
+  async function toggleCommentLike(comment: Comment, postId: string) {
+    if (!userId || busyPost) return;
+    setBusyPost(postId);
+    try {
+      if (comment.liked) {
+        const { error } = await supabase.from("comment_likes").delete().eq("comment_id", comment.id).eq("user_id", userId);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from("comment_likes").insert({ comment_id: comment.id, user_id: userId });
+        if (error) throw error;
+      }
+      await refreshFeed(userId);
+    } catch (error) {
+      console.error("Comment like error:", error);
+      showNotice("Unable to update this comment's like.");
+    } finally { setBusyPost(""); }
+  }
+
+  function renderCommentTree(comment: Comment, postId: string, depth = 0): ReactNode {
+    const children = posts.find((post) => post.id === postId)?.comments.filter((item) => item.parent_comment_id === comment.id) || [];
+    const expanded = Boolean(expandedCommentThreads[comment.id]);
+    return (
+      <div key={comment.id} className="min-w-0" style={{ marginLeft: depth === 0 ? 0 : Math.min(depth, 5) * 14 }}>
+        <div className="rounded-xl bg-white/80 px-3 py-2">
+          <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1 text-sm">
+              <span className="font-bold text-slate-800">{comment.authorName}</span>{" "}
+              <span className="break-words text-slate-700">{comment.content}</span>
+              <p className="mt-1 text-[11px] text-slate-400">{timeAgo(comment.created_at)}</p>
+            </div>
+            <button type="button" onClick={() => void toggleCommentLike(comment, postId)} disabled={busyPost === postId} aria-label={comment.liked ? "Unlike comment" : "Like comment"} aria-pressed={comment.liked} className={"flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-xs transition " + (comment.liked ? "text-rose-600" : "text-slate-500 hover:text-rose-600")}>
+              <span className="text-base leading-none">{comment.liked ? "♥" : "♡"}</span><span>{comment.likes}</span>
+            </button>
+          </div>
+          <div className="mt-2 flex items-center gap-3 text-[11px] font-semibold text-slate-500">
+            <button type="button" onClick={() => setReplyComposerOpen((current) => ({ ...current, [comment.id]: !current[comment.id] }))} className="hover:text-green-700">Reply</button>
+            {children.length > 0 && <button type="button" onClick={() => setExpandedCommentThreads((current) => ({ ...current, [comment.id]: !current[comment.id] }))} className="text-green-700 hover:text-green-800">{expanded ? "Hide replies" : "View " + children.length + (children.length === 1 ? " reply" : " replies")}</button>}
+          </div>
+          {replyComposerOpen[comment.id] && (
+            <form onSubmit={(event) => { event.preventDefault(); void publishComment(postId, comment.id); }} className="mt-3 flex gap-2">
+              <input value={replyText[comment.id] || ""} onChange={(event) => setReplyText((current) => ({ ...current, [comment.id]: event.target.value }))} placeholder={"Reply to " + comment.authorName + "..."} maxLength={2000} className="min-w-0 flex-1 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-green-600" />
+              <button type="submit" disabled={busyPost === postId || !(replyText[comment.id] || "").trim()} className="rounded-full bg-green-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Send</button>
+            </form>
+          )}
+        </div>
+        {expanded && children.length > 0 && <div className="mt-2 space-y-2 border-l-2 border-green-100 pl-2">{children.map((child) => renderCommentTree(child, postId, depth + 1))}</div>}
+      </div>
+    );
   }
 
   function sharePost(postId: string) {
@@ -2183,20 +2249,7 @@ export default function FeedPage() {
                 {commentOpen.includes(post.id) && (
                   <div className="border-t border-slate-100 bg-slate-50/80 p-4">
                     <div className="space-y-3">
-                      {post.comments.map((comment) => (
-                        <div key={comment.id} className="text-sm">
-                          <span className="font-bold text-slate-800">
-                            {comment.authorName}
-                          </span>{" "}
-                          <span className="text-slate-700">
-                            {comment.content}
-                          </span>
-
-                          <p className="mt-1 text-[11px] text-slate-400">
-                            {timeAgo(comment.created_at)}
-                          </p>
-                        </div>
-                      ))}
+                      {post.comments.filter((comment) => !comment.parent_comment_id).map((comment) => renderCommentTree(comment, post.id))}
 
                       {post.comments.length === 0 && (
                         <p className="text-xs text-slate-500">
@@ -2694,13 +2747,7 @@ export default function FeedPage() {
                     <button type="button" onClick={() => toggleComments(activePost.id)} aria-label="Close comments" className="px-2 text-xl">×</button>
                   </div>
                   <div className="min-h-0 flex-1 space-y-3 overflow-y-auto">
-                    {activePost.comments.length ? activePost.comments.map((comment) => (
-                      <div key={comment.id} className="text-xs">
-                        <span className="font-bold">{comment.authorName}</span>{" "}
-                        <span className="text-white/85">{comment.content}</span>
-                        <p className="mt-1 text-[10px] text-white/50">{timeAgo(comment.created_at)}</p>
-                      </div>
-                    )) : <p className="text-xs text-white/65">Be the first to comment.</p>}
+                    {activePost.comments.filter((comment) => !comment.parent_comment_id).length ? activePost.comments.filter((comment) => !comment.parent_comment_id).map((comment) => renderCommentTree(comment, activePost.id)) : <p className="text-xs text-white/65">Be the first to comment.</p>}
                   </div>
                   <form
                     onSubmit={(event) => { event.preventDefault(); publishComment(activePost.id); }}
