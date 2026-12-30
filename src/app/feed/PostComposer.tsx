@@ -40,6 +40,7 @@ export default function PostComposer({
   const [toolPanel, setToolPanel] = useState<"text" | "editor" | "caption" | null>(null);
   const [fitMode, setFitMode] = useState<"cover" | "contain">("cover");
   const [expandedPreview, setExpandedPreview] = useState(false);
+  const [step, setStep] = useState<"capture" | "preview">("capture");
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -334,7 +335,7 @@ export default function PostComposer({
 
           <div className="mt-2 flex items-center justify-between gap-3">
             <p className="min-w-0 text-[10px] text-white/50">{media.length ? `${media.length} selected · up to 10 items` : "Capture or select media to continue"}</p>
-            <button type="button" onClick={publishPost} disabled={publishing || media.length === 0} className="shrink-0 rounded-full bg-sky-500 px-6 py-2.5 text-sm font-bold text-white disabled:opacity-40">{publishing ? "Sharing..." : "Next"}</button>
+            <button type="button" onClick={() => { if (step === "capture") { setStep("preview"); setToolPanel("caption"); } else { void publishPost(); } }} disabled={publishing || media.length === 0} className="shrink-0 rounded-full bg-sky-500 px-6 py-2.5 text-sm font-bold text-white disabled:opacity-40">{publishing ? "Sharing..." : step === "preview" ? "Share post" : "Next"}</button>
           </div>
         </div>
       </div>
