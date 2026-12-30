@@ -1708,93 +1708,104 @@ export default function FeedPage() {
                   </p>
                 )}
 
-                <div className="flex items-center justify-between px-4 py-3 text-xs text-slate-500 sm:text-sm">
-                  <span>
-                    ❤️ {post.likes} likes
-                    <span className="ml-3">👎 {post.dislikes} dislikes</span>
-                  </span>
+                <div className="mx-4 border-t border-slate-100" />
 
+                {/* Single icon-and-count interaction row */}
+                <div className="flex items-center justify-between gap-1 px-3 py-2 sm:px-4">
+                  <div className="flex min-w-0 items-center gap-3 sm:gap-5">
+                    <button
+                      type="button"
+                      disabled={busyPost === post.id}
+                      onClick={() => toggleLike(post)}
+                      aria-label={`Like, ${post.likes} likes`}
+                      aria-pressed={post.liked}
+                      className={`inline-flex items-center gap-1.5 text-sm transition hover:opacity-70 ${post.liked ? "text-red-600" : "text-slate-700"}`}
+                    >
+                      <svg viewBox="0 0 24 24" className="h-6 w-6" fill={post.liked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M20.8 8.7c0 5.2-8.8 11-8.8 11s-8.8-5.8-8.8-11A4.7 4.7 0 0 1 12 6.2a4.7 4.7 0 0 1 8.8 2.5Z" />
+                      </svg>
+                      <span className="text-xs font-medium tabular-nums">{post.likes.toLocaleString("en-IN")}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={busyPost === post.id}
+                      onClick={() => toggleDislike(post)}
+                      aria-label={`Dislike, ${post.dislikes} dislikes`}
+                      aria-pressed={post.disliked}
+                      className={`inline-flex items-center gap-1.5 text-sm transition hover:opacity-70 ${post.disliked ? "text-orange-700" : "text-slate-700"}`}
+                    >
+                      <svg viewBox="0 0 24 24" className="h-6 w-6" fill={post.disliked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M7 10v-7H4a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h3Zm0 0 4 11a2 2 0 0 0 2-2v-4h5.2a2 2 0 0 0 2-2.4l-1.4-7A2 2 0 0 0 16.8 4H7" />
+                      </svg>
+                      <span className="text-xs font-medium tabular-nums">{post.dislikes.toLocaleString("en-IN")}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => toggleComments(post.id)}
+                      aria-label={`Comments, ${post.comments.length} comments`}
+                      aria-expanded={commentOpen.includes(post.id)}
+                      className="inline-flex items-center gap-1.5 text-slate-700 transition hover:opacity-70"
+                    >
+                      <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z" />
+                      </svg>
+                      <span className="text-xs font-medium tabular-nums">{post.comments.length.toLocaleString("en-IN")}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={busyPost === post.id}
+                      onClick={() => toggleReshare(post)}
+                      aria-label={`Reshare, ${post.reshares} reshares`}
+                      aria-pressed={post.reposted}
+                      className={`inline-flex items-center gap-1.5 transition hover:opacity-70 ${post.reposted ? "text-blue-700" : "text-slate-700"}`}
+                    >
+                      <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="m17 2 4 4-4 4" />
+                        <path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4" />
+                        <path d="M21 13v2a3 3 0 0 1-3 3H3" />
+                      </svg>
+                      <span className="text-xs font-medium tabular-nums">{post.reshares.toLocaleString("en-IN")}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => sharePost(post.id)}
+                      aria-label="Share post"
+                      className="text-slate-700 transition hover:opacity-70"
+                    >
+                      <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M12 16V3m0 0L7 8m5-5 5 5" />
+                        <path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
+                      </svg>
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={busyPost === post.id}
+                    onClick={() => toggleSave(post)}
+                    aria-label={post.saved ? "Remove saved post" : "Save post"}
+                    aria-pressed={post.saved}
+                    className={`shrink-0 transition hover:opacity-70 ${post.saved ? "text-green-700" : "text-slate-700"}`}
+                  >
+                    <svg viewBox="0 0 24 24" className="h-6 w-6" fill={post.saved ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-4-6 4V4.8Z" />
+                    </svg>
+                  </button>
+                </div>
+
+                {/* Keep view tracking active; its count is intentionally hidden for now. */}
+                <span className="hidden">
                   <PostViewTracker
                     postId={post.id}
                     userId={userId}
                     ownerId={post.user_id}
                     postType={post.post_type}
                   />
-
-                  <button
-                    onClick={() => toggleComments(post.id)}
-                    className="hover:text-green-700"
-                  >
-                    {post.comments.length} comments
-                  </button>
-                </div>
-
-                <div className="mx-4 border-t border-slate-100" />
-
-                <div className="grid grid-cols-5 gap-0.5 px-1 py-2 sm:px-2">
-                  <button
-                    disabled={busyPost === post.id}
-                    onClick={() => toggleLike(post)}
-                    aria-pressed={post.liked}
-                    className={`rounded-lg py-3 text-[11px] font-semibold transition hover:bg-slate-50 sm:text-sm ${
-                      post.liked ? "text-red-600" : "text-slate-600"
-                    }`}
-                  >
-                    {post.liked ? "❤️ Liked" : "♡ Like"}
-                  </button>
-
-                  <button
-                    disabled={busyPost === post.id}
-                    onClick={() => toggleDislike(post)}
-                    aria-pressed={post.disliked}
-                    className={`rounded-lg py-3 text-[11px] font-semibold transition hover:bg-slate-50 sm:text-sm ${
-                      post.disliked ? "text-orange-700" : "text-slate-600"
-                    }`}
-                  >
-                    {post.disliked ? "👎 Disliked" : "👎 Dislike"}
-                  </button>
-
-                  <button
-                    onClick={() => toggleComments(post.id)}
-                    className="rounded-lg py-3 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50 sm:text-sm"
-                  >
-                    💬 Comment
-                  </button>
-
-                  <button
-                    disabled={busyPost === post.id}
-                    onClick={() => toggleReshare(post)}
-                    aria-pressed={post.reposted}
-                    className={`rounded-lg py-3 text-[11px] font-semibold transition hover:bg-slate-50 sm:text-sm ${
-                      post.reposted ? "text-blue-700" : "text-blue-600"
-                    }`}
-                  >
-                    🔁 {post.reshares}
-                    <span className="hidden sm:inline">
-                      {post.reposted ? " Reshared" : " Reshare"}
-                    </span>
-                    <span className="sm:hidden"> Repost</span>
-                  </button>
-
-                  <button
-                    onClick={() => sharePost(post.id)}
-                    className="rounded-lg py-3 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50 sm:text-sm"
-                  >
-                    ↗ Share
-                  </button>
-                </div>
-
-                <div className="flex justify-end px-4 pb-3">
-                  <button
-                    disabled={busyPost === post.id}
-                    onClick={() => toggleSave(post)}
-                    className={`text-xs font-semibold ${
-                      post.saved ? "text-green-700" : "text-slate-500"
-                    }`}
-                  >
-                    {post.saved ? "🔖 Saved" : "＋ Save"}
-                  </button>
-                </div>
+                </span>
 
                 {commentOpen.includes(post.id) && (
                   <div className="border-t border-slate-100 bg-slate-50/80 p-4">
