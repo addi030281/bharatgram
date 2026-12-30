@@ -79,12 +79,15 @@ export default function PostComposer({
 
   useEffect(() => {
     void startCamera();
+  }, [startCamera]);
+
+  useEffect(() => {
     return () => {
       streamRef.current?.getTracks().forEach((track) => track.stop());
       previewUrls.current.forEach((url) => URL.revokeObjectURL(url));
       previewUrls.current = [];
     };
-  }, [startCamera]);
+  }, []);
 
   useEffect(() => {
     if (videoRef.current && streamRef.current) {
