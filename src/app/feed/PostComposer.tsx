@@ -3,13 +3,13 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { supabase } from "@/lib/supabase";
 
+type PostMode = "photo" | "carousel" | "video";
 type CreateTab = "live" | "reel" | "story" | "post";
 
 type PostComposerProps = {
   userId: string;
   onClose: () => void;
   onPublished: () => Promise<void>;
-  initialMode?: "photo" | "carousel" | "video";
   onSelectStory?: () => void;
   onUnavailableMode?: (mode: "live" | "reel") => void;
 };
@@ -25,7 +25,6 @@ export default function PostComposer({
   userId,
   onClose,
   onPublished,
-  initialMode = "photo",
   onSelectStory,
   onUnavailableMode,
 }: PostComposerProps) {
@@ -132,7 +131,6 @@ export default function PostComposer({
       const limited = combined.slice(0, MAX_CAROUSEL_ITEMS);
       combined.slice(MAX_CAROUSEL_ITEMS).forEach((item) => revokePreview(item.previewUrl));
       if (combined.length > MAX_CAROUSEL_ITEMS) setMessage("You can select up to 10 photos or videos.");
-      const nextMode: PostMode = limited.length > 1 ? "carousel" : limited[0]?.file.type.startsWith("video/") ? "video" : "photo";
       setMessage("");
       return limited;
     });
