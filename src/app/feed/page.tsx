@@ -2551,9 +2551,11 @@ export default function FeedPage() {
               <video
                 key={activeMedia.id}
                 src={activeMedia.url}
-                controls
+                controls={activePost.post_type !== "reel"}
                 autoPlay
+                loop={activePost.post_type === "reel"}
                 playsInline
+                preload="auto"
                 onPlay={(event) => pauseOtherVideos(event.currentTarget)}
                 className="h-full w-full object-contain"
               />
