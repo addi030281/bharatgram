@@ -142,6 +142,11 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
       valid.push(makePreview(file));
     }
     if (!valid.length) return;
+    if (activeTab === "reel") {
+      if (coverPreview) revokePreview(coverPreview);
+      setCoverFile(null);
+      setCoverPreview("");
+    }
     setMedia((current) => {
       const next = activeTab === "reel" ? valid.slice(0, 1) : [...current, ...valid].slice(0, MAX_ITEMS);
       if (activeTab !== "reel" && current.length + valid.length > MAX_ITEMS) setMessage("You can select up to 10 items.");
@@ -295,6 +300,10 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
       return;
     }
     if (tab === "reel") {
+      if (coverPreview) revokePreview(coverPreview);
+      setCoverFile(null);
+      setCoverPreview("");
+      setShareToFeed(true);
       setActiveTab("reel");
       setMedia((current) => {
         current.forEach((item) => revokePreview(item.previewUrl));
@@ -347,7 +356,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
         uploaded.push(overlayPath);
       }
       if (activeTab === "reel" && coverFile) {
-        coverPath = userId + "/" + folder + "/cover-" + coverFile.name.replace(/[^\\w.-]+/g, "_");
+        coverPath = userId + "/" + folder + "/cover-" + coverFile.name.replace(/[^a-zA-Z0-9._-]+/g, "_");
         const { error: coverError } = await supabase.storage.from("posts").upload(coverPath, coverFile, { contentType: coverFile.type, upsert: false });
         if (coverError) throw coverError;
         uploaded.push(coverPath);
