@@ -13,7 +13,7 @@ import { StatusBar as ExpoStatusBar } from "expo-status-bar";
 import { WebView } from "react-native-webview";
 
 const WebsiteView: any = WebView;
-const WEBSITE_URL = "https://www.thebharatgram.com";
+const WEBSITE_URL = "https://bharatgram-git-feature-native-mobile-foundation-play-bold1.vercel.app/?x-vercel-protection-bypass=b8nKGlDKFh4wEfh23kNMPjy8qivFKQ1R&x-vercel-set-bypass-cookie=true";
 
 export default function App() {
   const webViewRef = useRef<any>(null);
