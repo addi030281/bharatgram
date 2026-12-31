@@ -338,20 +338,20 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
       const folder = crypto.randomUUID();
       for (let index = 0; index < media.length; index += 1) {
         const item = media[index];
-        const safeName = item.file.name.replace(/[^\\w.-]+/g, "_");
+        const safeName = item.file.name.replace(/[^a-zA-Z0-9._-]+/g, "_");
         const path = userId + "/" + folder + "/" + index + "-" + safeName;
         const { error } = await supabase.storage.from("posts").upload(path, item.file, { contentType: item.file.type, upsert: false });
         if (error) throw error;
         uploaded.push(path);
       }
       if (audioFile) {
-        audioPath = userId + "/" + folder + "/audio-" + audioFile.name.replace(/[^\\w.-]+/g, "_");
+        audioPath = userId + "/" + folder + "/audio-" + audioFile.name.replace(/[^a-zA-Z0-9._-]+/g, "_");
         const { error } = await supabase.storage.from("posts").upload(audioPath, audioFile, { contentType: audioFile.type, upsert: false });
         if (error) throw error;
         uploaded.push(audioPath);
       }
       if (overlayFile) {
-        overlayPath = userId + "/" + folder + "/overlay-" + overlayFile.name.replace(/[^\\w.-]+/g, "_");
+        overlayPath = userId + "/" + folder + "/overlay-" + overlayFile.name.replace(/[^a-zA-Z0-9._-]+/g, "_");
         const { error } = await supabase.storage.from("posts").upload(overlayPath, overlayFile, { contentType: overlayFile.type, upsert: false });
         if (error) throw error;
         uploaded.push(overlayPath);
