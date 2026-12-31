@@ -21,6 +21,100 @@ const MAX_ITEMS = 10;
 const PHOTOS = ["image/jpeg", "image/png", "image/webp"];
 const VIDEOS = ["video/mp4", "video/quicktime", "video/webm"];
 
+const TUS_CHUNK_SIZE = 6 * 1024 * 1024;
+const TUS_RETRY_DELAYS = [0, 3000, 5000, 10000, 20000];
+
+function encodeTusMetadata(value: string) {
+  return btoa(unescape(encodeURIComponent(value)));
+}
+
+async function uploadVideoResumable(file: File, objectPath: string, onProgress: (percentage: number) => void) {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const apiKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !apiKey) throw new Error("Upload configuration is missing. Please refresh and try again.");
+  const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError || !session?.access_token) throw new Error("Your session has expired. Please sign in again.");
+
+  const projectRef = new URL(supabaseUrl).hostname.split(".")[0];
+  const endpoint = "https://" + projectRef + ".storage.supabase.co/storage/v1/upload/resumable";
+  const authHeaders = { authorization: "Bearer " + session.access_token, apikey: apiKey, "Tus-Resumable": "1.0.0" };
+  const storageKey = "bharatgram-upload:" + session.user.id + ":" + objectPath + ":" + file.size + ":" + file.lastModified;
+
+  const readOffset = async (url: string) => {
+    const response = await fetch(url, { method: "HEAD", headers: authHeaders });
+    if (!response.ok) throw new Error("Upload resume check failed (HTTP " + response.status + ").");
+    return Number(response.headers.get("Upload-Offset") || "0");
+  };
+
+  const createUpload = async () => {
+    const metadata = [
+      ["bucketName", "posts"], ["objectName", objectPath],
+      ["contentType", file.type || "video/mp4"], ["cacheControl", "3600"],
+    ].map(([key, value]) => key + " " + encodeTusMetadata(value)).join(",");
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { ...authHeaders, "Upload-Length": String(file.size), "Upload-Metadata": metadata },
+    });
+    if (response.status !== 201) {
+      const detail = await response.text().catch(() => "");
+      throw new Error(detail || "Could not start video upload (HTTP " + response.status + ").");
+    }
+    const location = response.headers.get("Location");
+    if (!location) throw new Error("Storage did not return an upload location. Please retry.");
+    const url = new URL(location, endpoint).toString();
+    window.localStorage.setItem(storageKey, url);
+    return url;
+  };
+
+  let uploadUrl = window.localStorage.getItem(storageKey) || "";
+  let offset = 0;
+  if (uploadUrl) {
+    try { offset = await readOffset(uploadUrl); }
+    catch { window.localStorage.removeItem(storageKey); uploadUrl = ""; }
+  }
+  if (!uploadUrl) uploadUrl = await createUpload();
+  onProgress(Math.min(100, Math.round((offset / file.size) * 100)));
+
+  const sendChunk = (start: number, end: number) => new Promise<number>((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("PATCH", uploadUrl);
+    Object.entries(authHeaders).forEach(([key, value]) => request.setRequestHeader(key, value));
+    request.setRequestHeader("Content-Type", "application/offset+octet-stream");
+    request.setRequestHeader("Upload-Offset", String(start));
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress(Math.min(99, Math.round(((start + event.loaded) / file.size) * 100)));
+    };
+    request.onload = () => {
+      if (request.status >= 200 && request.status < 300) resolve(Number(request.getResponseHeader("Upload-Offset") || String(end)));
+      else reject(new Error(request.responseText || "Video upload failed (HTTP " + request.status + ")."));
+    };
+    request.onerror = () => reject(new Error("Network connection interrupted during video upload."));
+    request.ontimeout = () => reject(new Error("Video upload timed out. Please check your connection."));
+    request.timeout = 120000;
+    request.send(file.slice(start, end));
+  });
+
+  while (offset < file.size) {
+    const end = Math.min(offset + TUS_CHUNK_SIZE, file.size);
+    let lastError: unknown = null;
+    let completed = false;
+    for (const delay of TUS_RETRY_DELAYS) {
+      if (delay) await new Promise((resolve) => window.setTimeout(resolve, delay));
+      try { offset = await sendChunk(offset, end); completed = true; break; }
+      catch (error) {
+        lastError = error;
+        try { offset = await readOffset(uploadUrl); if (offset >= file.size) { completed = true; break; } }
+        catch { window.localStorage.removeItem(storageKey); uploadUrl = await createUpload(); offset = 0; }
+      }
+    }
+    if (!completed) throw lastError instanceof Error ? lastError : new Error("Video upload could not be completed. Please retry.");
+    onProgress(Math.min(100, Math.round((offset / file.size) * 100)));
+  }
+  window.localStorage.removeItem(storageKey);
+  onProgress(100);
+}
+
+
 export default function PostComposer({ userId, onClose, onPublished, onSelectStory, onUnavailableMode }: PostComposerProps) {
   const [activeTab, setActiveTab] = useState<CreateTab>("post");
   const [multiSelect, setMultiSelect] = useState(false);
@@ -44,6 +138,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
   const [cameraReady, setCameraReady] = useState(false);
   const [recording, setRecording] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [message, setMessage] = useState("");
   const [cameraError, setCameraError] = useState("");
   const [editorTool, setEditorTool] = useState<"text" | "filters" | "ratio" | "editor" | null>(null);
@@ -328,6 +423,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
       return;
     }
     setPublishing(true);
+    setUploadProgress(0);
     setMessage("");
     const uploaded: string[] = [];
     let audioPath: string | null = null;
@@ -340,8 +436,12 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
         const item = media[index];
         const safeName = item.file.name.replace(/[^a-zA-Z0-9._-]+/g, "_");
         const path = userId + "/" + folder + "/" + index + "-" + safeName;
-        const { error } = await supabase.storage.from("posts").upload(path, item.file, { contentType: item.file.type, upsert: false });
-        if (error) throw error;
+        if (item.file.type.startsWith("video/") && item.file.size > 6 * 1024 * 1024) {
+          await uploadVideoResumable(item.file, path, setUploadProgress);
+        } else {
+          const { error } = await supabase.storage.from("posts").upload(path, item.file, { contentType: item.file.type, upsert: false });
+          if (error) throw error;
+        }
         uploaded.push(path);
       }
       if (audioFile) {
@@ -527,6 +627,17 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
               )}
               <label className="text-xs font-bold text-white/80">Caption</label>
               <textarea value={caption} onChange={(event) => setCaption(event.target.value)} rows={3} maxLength={5000} placeholder="Write a caption…" className="w-full resize-none rounded-xl border border-white/20 bg-white/10 px-3 py-3 text-sm text-white outline-none" />
+              {publishing && activeTab === "reel" && media[0]?.file.type.startsWith("video/") && media[0].file.size > 6 * 1024 * 1024 && (
+                <div className="rounded-xl border border-white/15 bg-white/5 p-3" role="status" aria-live="polite">
+                  <div className="mb-2 flex items-center justify-between text-xs font-semibold text-white/80">
+                    <span>Uploading Reel securely…</span><span>{uploadProgress}%</span>
+                  </div>
+                  <div className="h-2 overflow-hidden rounded-full bg-white/15">
+                    <div className="h-full rounded-full bg-sky-400 transition-[width]" style={{ width: uploadProgress + "%" }} />
+                  </div>
+                  <p className="mt-2 text-[10px] text-white/55">If your connection drops, retrying can continue from the saved upload progress.</p>
+                </div>
+              )}
               {message && <p role="alert" className="text-xs text-red-300">{message}</p>}
               <button type="button" onClick={() => void publish()} disabled={publishing} className="w-full rounded-full bg-sky-500 px-5 py-3 text-sm font-bold text-white disabled:opacity-40">{publishing ? "Sharing…" : activeTab === "reel" ? "Share Reel" : "Share post"}</button>
             </div>
