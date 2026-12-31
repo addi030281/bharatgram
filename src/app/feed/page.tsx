@@ -300,14 +300,14 @@ export default function FeedPage() {
 
 
   function openFullscreenVideo(postId: string, mediaId: string) {
-    const videos = posts.flatMap((post) =>
+    const selectedPost = posts.find((post) => post.id === postId);
+    const sourcePosts = selectedPost?.post_type === "reel"
+      ? posts.filter((post) => post.post_type === "reel")
+      : posts;
+    const videos = sourcePosts.flatMap((post) =>
       post.media.filter((media) => media.media_type === "video").map((media) => ({ postId: post.id, mediaId: media.id }))
     );
     const remaining = videos.filter((item) => item.postId !== postId || item.mediaId !== mediaId);
-    for (let index = remaining.length - 1; index > 0; index -= 1) {
-      const swapIndex = Math.floor(Math.random() * (index + 1));
-      [remaining[index], remaining[swapIndex]] = [remaining[swapIndex], remaining[index]];
-    }
     setFullscreenVideoQueue([{ postId, mediaId }, ...remaining]);
     setFullscreenVideo({ postId, mediaId });
   }
@@ -316,18 +316,20 @@ export default function FeedPage() {
     if (typeof window === "undefined" || posts.length === 0) return;
     const url = new URL(window.location.href);
     if (url.searchParams.get("open") !== "reels") return;
+    const requestedPostId = url.searchParams.get("postId");
     url.searchParams.delete("open");
+    url.searchParams.delete("postId");
     window.history.replaceState(window.history.state, "", url.toString());
-    const videos = posts.flatMap((post) =>
+    const videos = posts.filter((post) => post.post_type === "reel").flatMap((post) =>
       post.media
         .filter((media) => media.media_type === "video")
         .map((media) => ({ postId: post.id, mediaId: media.id }))
     );
     if (videos.length === 0) {
-      showNotice("No videos are available yet. Check back soon!");
+      showNotice("No Reels are available yet. Create the first BharatGram Reel!");
       return;
     }
-    const selected = videos[Math.floor(Math.random() * videos.length)];
+    const selected = (requestedPostId && videos.find((item) => item.postId === requestedPostId)) || videos[0];
     openFullscreenVideo(selected.postId, selected.mediaId);
   }, [posts]);
 
@@ -1651,11 +1653,12 @@ export default function FeedPage() {
       ? currentStory.media.length
       : 1;
 
-  const visiblePosts = posts.filter((post) =>
-    feedTab === "following"
+  const visiblePosts = posts.filter((post) => {
+    const showInHomeFeed = post.post_type !== "reel" || post.editorSettings.shareToFeed !== false;
+    return showInHomeFeed && (feedTab === "following"
       ? followingUserIds.includes(post.user_id) || post.user_id === userId
-      : post.saved
-  );
+      : post.saved);
+  });
 
   return (
     <main className="feed-redesign min-h-screen bg-transparent pb-20 text-slate-900 lg:pb-8">
@@ -1747,7 +1750,7 @@ export default function FeedPage() {
               {[
                 ["⌂", "Home", "/feed"],
                 ["⌕", "Search", "#"],
-                ["▣", "Reels", "#"],
+                ["▣", "Reels", "/feed?open=reels"],
                 ["✉", "Messages", "#"],
                 ["♡", "Notifications", "#"],
                 ["＋", "Create", "#"],
@@ -2291,13 +2294,10 @@ export default function FeedPage() {
           <span className="text-[27px] leading-none">⌂</span><span className="bharat-nav-label">Home</span>
         </button>
         <button type="button" aria-label="Reels" onClick={() => {
-          const videos = posts.flatMap((post) => post.media.filter((media) => media.media_type === "video").map((media) => ({ postId: post.id, mediaId: media.id })));
-          if (videos.length) {
-            const selected = videos[Math.floor(Math.random() * videos.length)];
-            openFullscreenVideo(selected.postId, selected.mediaId);
-          } else {
-            showNotice("No videos are available yet. Check back soon!");
-          }
+          const reel = posts.find((post) => post.post_type === "reel" && post.media.some((media) => media.media_type === "video"));
+          const media = reel?.media.find((item) => item.media_type === "video");
+          if (reel && media) openFullscreenVideo(reel.id, media.id);
+          else showNotice("No Reels are available yet. Create the first BharatGram Reel!");
         }} className="flex h-full min-w-0 flex-1 items-center justify-center text-slate-800">
           <span className="text-[25px] leading-none">▣</span><span className="bharat-nav-label">Reels</span>
         </button>
@@ -2543,6 +2543,11 @@ export default function FeedPage() {
             }}
           >
             <div className="relative flex h-full w-full items-center justify-center">
+              <article className="pointer-events-none absolute inset-0 z-20">
+                <div className="absolute right-3 top-20">
+                  <PostViewTracker postId={activePost.id} userId={userId} ownerId={activePost.user_id} postType={activePost.post_type} />
+                </div>
+              </article>
               <video
                 key={activeMedia.id}
                 src={activeMedia.url}
