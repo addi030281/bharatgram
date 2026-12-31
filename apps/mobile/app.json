@@ -15,7 +15,7 @@
     },
     "android": {
       "package": "com.thebharatgram.test",
-      "versionCode": 4,
+      "versionCode": 5,
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.READ_MEDIA_IMAGES",
