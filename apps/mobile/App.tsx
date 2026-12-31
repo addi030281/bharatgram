@@ -20,6 +20,7 @@ export default function App() {
   const [canGoBack, setCanGoBack] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const hasLoadedOnce = useRef(false);
 
   useEffect(() => {
     if (Platform.OS !== "android") return;
@@ -52,6 +53,7 @@ export default function App() {
 
   const retry = useCallback(() => {
     setLoadError(false);
+    hasLoadedOnce.current = false;
     setLoading(true);
     webViewRef.current?.reload();
   }, []);
@@ -78,10 +80,16 @@ export default function App() {
         onNavigationStateChange={handleNavigationChange}
         onShouldStartLoadWithRequest={handleShouldStartLoad}
         onLoadStart={() => {
-          setLoading(true);
+          // Only cover the first page load. Later website navigation and auth
+          // redirects must remain visible even if WebView does not emit a
+          // matching load-end event for a client-side transition.
+          if (!hasLoadedOnce.current) setLoading(true);
           setLoadError(false);
         }}
-        onLoadEnd={() => setLoading(false)}
+        onLoadEnd={() => {
+          hasLoadedOnce.current = true;
+          setLoading(false);
+        }}
         onError={() => {
           setLoading(false);
           setLoadError(true);
