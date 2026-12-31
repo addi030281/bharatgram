@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - "feature/native-mobile-foundation"
+      - "feature/native-creator-studio"
     paths:
       - "apps/mobile/**"
       - ".github/workflows/mobile-apk.yml"
@@ -83,5 +84,5 @@ jobs:
           gh release create "$TAG" "$APK" \
             --repo "$GITHUB_REPOSITORY" \
             --title "BharatGram Android Test Build #${GITHUB_RUN_NUMBER}" \
-            --notes "Standalone Android release APK for device testing. This build opens the approved BharatGram mobile website inside the Android app. Its signing certificate and versionCode were checked against test-4 before publishing." \
+            --notes "Standalone Android release APK for device testing. This build preserves the BharatGram app experience and adds the native creator studio. Its signing certificate and versionCode were checked against test-4 before publishing." \
             --prerelease
