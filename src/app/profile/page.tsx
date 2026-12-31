@@ -8,6 +8,7 @@ import {
   type FormEvent,
 } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import ProfilePostViewer, {
   type ViewerPost,
@@ -59,6 +60,7 @@ const TABS = ["Posts", "Reels", "Saved"] as const;
 type ProfileTab = (typeof TABS)[number];
 
 export default function ProfilePage() {
+  const router = useRouter();
   const [profileHeaderMenuOpen, setProfileHeaderMenuOpen] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -619,7 +621,7 @@ export default function ProfilePage() {
     if (activeTab === "Reels") {
       const selected = posts[index];
       if (selected) {
-        window.location.href = `/feed?open=reels&postId=${encodeURIComponent(selected.id)}`;
+        router.push(`/feed?open=reels&postId=${encodeURIComponent(selected.id)}`);
         return;
       }
     }
