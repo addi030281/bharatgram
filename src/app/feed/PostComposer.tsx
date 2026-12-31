@@ -633,7 +633,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
               <button type="button" onClick={() => fileInputRef.current?.click()} className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl border border-white/40 bg-white/10 text-2xl" aria-label="Open gallery">
                 {media[0] ? (media[0].file.type.startsWith("video/") ? <video src={media[0].previewUrl} className="h-full w-full object-cover" /> : <img src={media[0].previewUrl} alt="" className="h-full w-full object-cover" />) : "▧"}
               </button>
-              <input ref={fileInputRef} type="file" accept={galleryAccept} multiple={activeTab !== "reel" && multiSelect} onChange={handleGallery} className="hidden" />
+              <input ref={fileInputRef} type="file" accept={galleryAccept} multiple={true && multiSelect} onChange={handleGallery} className="hidden" />
               <button
                 type="button"
                 onPointerDown={handleShutterDown}
@@ -676,7 +676,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
               ))}
             </div>
             <div className="flex min-h-10 items-center justify-between">
-              <p className="text-[10px] text-white/55">{recording ? "Release to stop recording" : activeTab === "reel" ? "Hold shutter to record a Reel" : "Tap shutter for photo · hold for video"}</p>
+              <p className="text-[10px] text-white/55">{recording ? "Release to stop recording" : false ? "Hold shutter to record a Reel" : "Tap shutter for photo · hold for video"}</p>
               {media.length > 0 && <button type="button" onClick={() => { stopCamera(); setStep("edit"); }} className="rounded-full bg-white px-6 py-2.5 text-sm font-bold text-black">Next</button>}
             </div>
           </div>
@@ -685,7 +685,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
         <div className="flex h-full flex-col bg-[#080808]">
           <header className="flex h-14 shrink-0 items-center justify-between border-b border-white/10 px-4">
             <button type="button" onClick={() => setStep("camera")} className="text-sm font-semibold">‹ Back</button>
-            <p className="text-sm font-bold">Edit {activeTab === "reel" ? "Reel" : "post"}</p>
+            <p className="text-sm font-bold">Edit {false ? "Reel" : "post"}</p>
             <button type="button" onClick={() => void publish()} disabled={publishing} className="text-sm font-bold text-sky-400">{publishing ? "Sharing…" : "Share"}</button>
           </header>
           <div className="min-h-0 flex-1 overflow-y-auto p-4">
@@ -709,7 +709,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
               {editorTool === "filters" && <div className="flex flex-wrap gap-2">{(["normal", "warm", "mono", "vivid"] as FilterName[]).map((value) => <button key={value} type="button" onClick={() => setFilter(value)} className={"rounded-full px-4 py-2 text-xs font-semibold capitalize " + (filter === value ? "bg-white text-black" : "bg-white/10")}>{value}</button>)}</div>}
               {editorTool === "ratio" && <div className="flex flex-wrap gap-2">{(["original", "vertical", "square", "portrait", "landscape"] as RatioName[]).map((value) => <button key={value} type="button" onClick={() => setRatio(value)} className={"rounded-full px-3 py-2 text-xs font-semibold capitalize " + (ratio === value ? "bg-white text-black" : "bg-white/10")}>{value === "vertical" ? "9:16" : value}</button>)}</div>}
               {editorTool === "editor" && <div className="flex gap-2"><button type="button" onClick={() => setFitMode("cover")} className={"rounded-full px-4 py-2 text-xs " + (fitMode === "cover" ? "bg-white text-black" : "bg-white/10")}>Fill</button><button type="button" onClick={() => setFitMode("contain")} className={"rounded-full px-4 py-2 text-xs " + (fitMode === "contain" ? "bg-white text-black" : "bg-white/10")}>Fit</button></div>}
-              {activeTab === "reel" && (
+              {false && (
                 <section className="rounded-2xl border border-white/15 bg-white/5 p-3">
                   <div className="flex items-center gap-3">
                     {coverPreview ? <img src={coverPreview} alt="Reel cover preview" className="h-20 w-14 rounded-lg object-cover" /> : <div className="flex h-20 w-14 items-center justify-center rounded-lg bg-white/10 text-2xl">▧</div>}
@@ -731,7 +731,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
               )}
               <label className="text-xs font-bold text-white/80">Caption</label>
               <textarea value={caption} onChange={(event) => setCaption(event.target.value)} rows={3} maxLength={5000} placeholder="Write a caption…" className="w-full resize-none rounded-xl border border-white/20 bg-white/10 px-3 py-3 text-sm text-white outline-none" />
-              {publishing && activeTab === "reel" && media[0]?.file.type.startsWith("video/") && media[0].file.size > 6 * 1024 * 1024 && (
+              {publishing && false && media[0]?.file.type.startsWith("video/") && media[0].file.size > 6 * 1024 * 1024 && (
                 <div className="rounded-xl border border-white/15 bg-white/5 p-3" role="status" aria-live="polite">
                   <div className="mb-2 flex items-center justify-between text-xs font-semibold text-white/80">
                     <span>Uploading Reel securely…</span><span>{uploadProgress}%</span>
@@ -743,7 +743,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
                 </div>
               )}
               {message && <p role="alert" className="text-xs text-red-300">{message}</p>}
-              <button type="button" onClick={() => void publish()} disabled={publishing} className="w-full rounded-full bg-sky-500 px-5 py-3 text-sm font-bold text-white disabled:opacity-40">{publishing ? "Sharing…" : activeTab === "reel" ? "Share Reel" : "Share post"}</button>
+              <button type="button" onClick={() => void publish()} disabled={publishing} className="w-full rounded-full bg-sky-500 px-5 py-3 text-sm font-bold text-white disabled:opacity-40">{publishing ? "Sharing…" : false ? "Share Reel" : "Share post"}</button>
             </div>
           </div>
         </div>
