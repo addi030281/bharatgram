@@ -181,7 +181,7 @@ export default function App() {
 
   const renderCreator = () => (
     <View style={styles.creatorScreen}>
-      <ExpoStatusBar style="light" backgroundColor="#101114" />
+      <ExpoStatusBar style="light" />
       <View style={styles.creatorHeader}>
         <Pressable onPress={() => {
           if (creatorMode === "details") setCreatorMode("edit");
