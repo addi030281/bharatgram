@@ -6,6 +6,7 @@ on:
     branches:
       - "feature/native-mobile-foundation"
       - "feature/native-creator-studio"
+      - "feature/native-creator-studio-next"
     paths:
       - "apps/mobile/**"
       - ".github/workflows/mobile-apk.yml"
