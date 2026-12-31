@@ -44,6 +44,7 @@ type ProfilePost = {
   post_type: string;
   content: string | null;
   created_at: string;
+  coverUrl: string | null;
   media: PostMedia[];
   viewCount: number;
 };
@@ -143,18 +144,18 @@ export default function ProfilePage() {
 
         postQuery = supabase
           .from("posts")
-          .select("id, user_id, post_type, content, created_at")
+          .select("id, user_id, post_type, content, created_at, editor_settings")
           .in("id", postIds)
           .order("created_at", { ascending: false });
       } else {
         postQuery = supabase
           .from("posts")
-          .select("id, user_id, post_type, content, created_at")
+          .select("id, user_id, post_type, content, created_at, editor_settings")
           .eq("user_id", profileId)
           .order("created_at", { ascending: false });
 
         if (tab === "Reels") {
-          postQuery = postQuery.in("post_type", ["video", "reel"]);
+          postQuery = postQuery.eq("post_type", "reel");
         }
       }
 
@@ -224,8 +225,18 @@ export default function ProfilePage() {
         mediaByPost.set(media.post_id, existing);
       }
 
+      const coverResults = await Promise.all(rows.map(async (post) => {
+        const settings = (post.editor_settings || {}) as Record<string, unknown>;
+        const path = typeof settings.coverStoragePath === "string" ? settings.coverStoragePath : "";
+        if (!path) return { id: post.id, url: null as string | null };
+        const { data, error } = await supabase.storage.from("posts").createSignedUrl(path, 60 * 60);
+        return { id: post.id, url: error ? null : data?.signedUrl || null };
+      }));
+      const coverUrlByPost = new Map(coverResults.map((item) => [item.id, item.url]));
+
       const formattedPosts: ProfilePost[] = rows.map((post) => ({
         ...post,
+        coverUrl: coverUrlByPost.get(post.id) || null,
         media: mediaByPost.get(post.id) || [],
         viewCount: viewCountByPost.get(post.id) || 0,
       }));
@@ -605,6 +616,13 @@ export default function ProfilePage() {
   }
 
   function openPost(index: number) {
+    if (activeTab === "Reels") {
+      const selected = posts[index];
+      if (selected) {
+        window.location.href = `/feed?open=reels&postId=${encodeURIComponent(selected.id)}`;
+        return;
+      }
+    }
     setSelectedPostIndex(index);
   }
 
@@ -1107,7 +1125,9 @@ export default function ProfilePage() {
                       activeTab === "Reels" ? "aspect-[9/16]" : "aspect-[3/4]"
                     } overflow-hidden rounded-xl bg-slate-200 text-left shadow-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-green-600 sm:rounded-2xl`}
                   >
-                    {firstMedia ? (
+                    {post.coverUrl ? (
+                      <img src={post.coverUrl} alt={post.content || "BharatGram Reel cover"} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+                    ) : firstMedia ? (
                       firstMedia.media_type === "video" ? (
                         <div className="relative h-full w-full">
                           <video
