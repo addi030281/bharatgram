@@ -122,6 +122,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
   const [flashMode, setFlashMode] = useState<"off" | "on" | "auto">("off");
   const touchStartX = useRef<number | null>(null);
   const [step, setStep] = useState<"camera" | "edit">("camera");
+  const [reelStep, setReelStep] = useState<"capture" | "editor" | "details">("capture");
   const [media, setMedia] = useState<SelectedMedia[]>([]);
   const [caption, setCaption] = useState("");
   const [shareToFeed, setShareToFeed] = useState(true);
@@ -189,8 +190,9 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
   }, [cameraFacing, stopCamera]);
 
   useEffect(() => {
-    if (step === "camera") void startCamera();
-  }, [step, media.length, startCamera]);
+    if (step === "camera" && activeTab !== "reel") void startCamera();
+    else stopCamera();
+  }, [step, media.length, activeTab, startCamera, stopCamera]);
 
   useEffect(() => {
     if (cameraRef.current && streamRef.current) {
@@ -401,6 +403,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
       setCoverPreview("");
       setShareToFeed(true);
       setRatio("vertical");
+      setReelStep("capture");
       setActiveTab("reel");
       setMedia((current) => {
         current.forEach((item) => revokePreview(item.previewUrl));
@@ -502,6 +505,106 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
 
   return (
     <div onTouchStart={(event) => { touchStartX.current = event.touches[0]?.clientX ?? null; }} onTouchEnd={(event) => handleModeSwipe(event.changedTouches[0]?.clientX ?? 0)} className="fixed inset-0 z-[110] h-[100dvh] w-screen overflow-hidden bg-black text-white" role="dialog" aria-modal="true" aria-label="Create">
+      {activeTab === "reel" ? (
+        <div className="fixed inset-0 z-[111] flex h-[100dvh] w-screen flex-col overflow-hidden bg-black text-white" role="region" aria-label="Create a Reel">
+          {reelStep === "capture" ? (
+            <>
+              <header className="flex h-16 shrink-0 items-center justify-between border-b border-white/10 px-4 pt-[max(env(safe-area-inset-top),12px)]">
+                <button type="button" onClick={onClose} disabled={publishing} aria-label="Close Reel creator" className="flex min-h-12 min-w-12 items-center justify-center rounded-full text-3xl" >×</button>
+                <span className="text-sm font-bold">New reel</span>
+                <span className="min-w-12 text-right text-xs text-white/60">9:16</span>
+              </header>
+              <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-4 py-3">
+                <div className="relative flex aspect-[9/16] max-h-full w-full max-w-[min(100%,420px)] items-center justify-center overflow-hidden rounded-xl bg-[#171717]">
+                  {currentMedia ? (
+                    <video key={currentMedia.previewUrl} src={currentMedia.previewUrl} controls playsInline preload="metadata" className="h-full w-full object-contain" />
+                  ) : (
+                    <div className="flex flex-col items-center px-8 text-center">
+                      <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-3xl border border-white/20 bg-white/5 text-4xl">▣</div>
+                      <p className="text-lg font-bold">Create your Reel</p>
+                      <p className="mt-2 max-w-[250px] text-sm leading-6 text-white/60">Choose a vertical video from your phone gallery to get started.</p>
+                      <button type="button" onClick={() => fileInputRef.current?.click()} className="mt-6 min-h-12 rounded-full bg-white px-6 text-sm font-bold text-black">Select video</button>
+                    </div>
+                  )}
+                  {currentMedia && <div className="pointer-events-none absolute left-3 right-3 top-3 h-1 overflow-hidden rounded-full bg-white/25"><div className="h-full w-full rounded-full bg-white" /></div>}
+                </div>
+              </div>
+              <input ref={fileInputRef} type="file" accept="video/mp4,video/quicktime,video/webm" onChange={handleGallery} className="hidden" />
+              {message && <p role="alert" className="mx-4 mb-2 rounded-xl bg-red-950/80 px-3 py-2 text-center text-xs text-red-100">{message}</p>}
+              <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-white/10 bg-black px-4 pb-[max(env(safe-area-inset-bottom),16px)] pt-3">
+                <button type="button" onClick={() => fileInputRef.current?.click()} aria-label="Choose video from gallery" className="flex min-h-12 min-w-12 items-center justify-center gap-2 rounded-xl bg-white/10 px-4 text-sm font-semibold">▧ <span>Gallery</span></button>
+                <span className="min-w-0 flex-1 text-center text-[11px] text-white/55">{currentMedia ? currentMedia.file.name : "Select one video · up to 50 MB"}</span>
+                <button type="button" onClick={() => { if (currentMedia) setReelStep("editor"); else fileInputRef.current?.click(); }} disabled={publishing} className="min-h-12 min-w-24 rounded-full bg-white px-6 text-sm font-bold text-black disabled:opacity-40">Next <span aria-hidden="true">›</span></button>
+              </footer>
+            </>
+          ) : reelStep === "editor" ? (
+            <>
+              <header className="flex h-14 shrink-0 items-center justify-between border-b border-white/10 px-3 pt-[max(env(safe-area-inset-top),8px)]">
+                <button type="button" onClick={() => setReelStep("capture")} aria-label="Back to gallery" className="flex min-h-12 min-w-12 items-center justify-center text-2xl">‹</button>
+                <span className="text-sm font-bold">Edit reel</span>
+                <button type="button" onClick={() => setReelStep("details")} className="min-h-12 min-w-16 rounded-full bg-white px-4 text-sm font-bold text-black">Next ›</button>
+              </header>
+              <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-y-auto px-4 py-4">
+                <div className="relative flex aspect-[9/16] max-h-[min(66dvh,680px)] w-full max-w-[min(100%,380px)] items-center justify-center overflow-hidden rounded-xl bg-[#171717]">
+                  {currentMedia && <video key={currentMedia.previewUrl} src={currentMedia.previewUrl} controls playsInline preload="metadata" className="h-full w-full object-contain" />}
+                </div>
+                <p className="max-w-sm text-center text-xs text-white/55">Preview your Reel before sharing. Advanced timeline editing, effects and transitions are not part of this release yet.</p>
+                <div className="flex w-full max-w-sm items-center justify-center gap-2">
+                  <button type="button" onClick={() => fileInputRef.current?.click()} className="min-h-12 rounded-full bg-white/10 px-4 text-sm font-semibold">Change video</button>
+                  <input ref={fileInputRef} type="file" accept="video/mp4,video/quicktime,video/webm" onChange={handleGallery} className="hidden" />
+                  <button type="button" onClick={() => setReelStep("details")} className="min-h-12 rounded-full bg-white px-6 text-sm font-bold text-black">Next</button>
+                </div>
+              </div>
+              {message && <p role="alert" className="mx-4 mb-2 rounded-xl bg-red-950/80 px-3 py-2 text-center text-xs text-red-100">{message}</p>}
+              <div className="shrink-0 pb-[max(env(safe-area-inset-bottom),12px)]" />
+            </>
+          ) : (
+            <>
+              <header className="flex h-14 shrink-0 items-center justify-between border-b border-white/10 px-3 pt-[max(env(safe-area-inset-top),8px)]">
+                <button type="button" onClick={() => setReelStep("editor")} aria-label="Back to editor" className="flex min-h-12 min-w-12 items-center justify-center text-2xl">‹</button>
+                <span className="text-sm font-bold">New reel</span>
+                <span className="min-w-12" />
+              </header>
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4">
+                <div className="mx-auto flex w-full max-w-lg flex-col gap-4">
+                  <section className="flex items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.04] p-3">
+                    <div className="relative h-28 w-20 shrink-0 overflow-hidden rounded-lg bg-white/10">
+                      {coverPreview ? <img src={coverPreview} alt="Selected Reel cover" className="h-full w-full object-cover" /> : currentMedia && <video src={currentMedia.previewUrl} muted playsInline className="h-full w-full object-cover" />}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-bold">Cover</p>
+                      <p className="mt-1 text-xs leading-5 text-white/60">Choose a cover image for your profile and Reel preview.</p>
+                      <input ref={coverInputRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={handleCoverChange} className="hidden" />
+                      <button type="button" onClick={() => coverInputRef.current?.click()} className="mt-3 min-h-12 rounded-full bg-white/10 px-4 text-xs font-bold">{coverPreview ? "Change cover" : "Edit cover"}</button>
+                    </div>
+                  </section>
+                  <label className="block">
+                    <span className="mb-2 block text-sm font-bold">Caption</span>
+                    <textarea value={caption} onChange={(event) => setCaption(event.target.value)} rows={4} maxLength={5000} placeholder="Write a caption…" className="w-full resize-y rounded-xl border border-white/15 bg-white/[0.06] px-4 py-3 text-sm text-white outline-none placeholder:text-white/40 focus:border-white/50" />
+                    <span className="mt-1 block text-right text-[11px] text-white/45">{caption.length}/5000</span>
+                  </label>
+                  <label className="flex min-h-14 items-center justify-between gap-3 border-y border-white/10 py-3">
+                    <span className="min-w-0 flex-1 text-sm font-semibold">Also share to Home Feed</span>
+                    <input type="checkbox" checked={shareToFeed} onChange={(event) => setShareToFeed(event.target.checked)} className="h-6 w-6 shrink-0 accent-green-500" />
+                  </label>
+                  {publishing && media[0]?.file.type.startsWith("video/") && media[0].file.size > 6 * 1024 * 1024 && (
+                    <div className="rounded-xl border border-white/15 bg-white/5 p-3" role="status" aria-live="polite">
+                      <div className="mb-2 flex items-center justify-between text-xs font-semibold text-white/80"><span>Uploading Reel…</span><span>{uploadProgress}%</span></div>
+                      <div className="h-2 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-sky-400 transition-[width]" style={{ width: uploadProgress + "%" }} /></div>
+                    </div>
+                  )}
+                  {message && <p role="alert" className="rounded-xl bg-red-950/80 px-3 py-2 text-xs text-red-100">{message}</p>}
+                </div>
+              </div>
+              <footer className="flex shrink-0 items-center gap-3 border-t border-white/10 bg-black px-4 pb-[max(env(safe-area-inset-bottom),16px)] pt-3">
+                <span className="min-w-0 flex-1 truncate text-[11px] text-white/50">{media[0]?.file.name || "Your Reel is ready to share"}</span>
+                <button type="button" onClick={() => void publish()} disabled={publishing || !media.length} className="min-h-12 min-w-32 rounded-full bg-white px-7 text-sm font-bold text-black disabled:opacity-40">{publishing ? "Sharing…" : "Share"}</button>
+              </footer>
+            </>
+          )}
+        </div>
+      ) : (
+        <>
       {step === "camera" ? (
         <div className="relative flex h-full w-full flex-col bg-black">
           <div className="relative min-h-0 flex-1 overflow-hidden bg-black">
@@ -644,6 +747,8 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
             </div>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );
