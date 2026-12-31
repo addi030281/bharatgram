@@ -509,7 +509,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
         <div className="fixed inset-0 z-[111] flex h-[100dvh] w-screen flex-col overflow-hidden bg-black text-white" role="region" aria-label="Create a Reel">
           {reelStep === "capture" ? (
             <>
-              <header className="flex h-16 shrink-0 items-center justify-between border-b border-white/10 px-4 pt-[max(env(safe-area-inset-top),12px)]">
+              <header className="flex min-h-16 shrink-0 items-center justify-between border-b border-white/10 px-4 pb-2 pt-[max(env(safe-area-inset-top),24px)]">
                 <button type="button" onClick={onClose} disabled={publishing} aria-label="Close Reel creator" className="flex min-h-12 min-w-12 items-center justify-center rounded-full text-3xl" >×</button>
                 <span className="text-sm font-bold">New reel</span>
                 <span className="min-w-12 text-right text-xs text-white/60">9:16</span>
@@ -539,7 +539,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
             </>
           ) : reelStep === "editor" ? (
             <>
-              <header className="flex h-14 shrink-0 items-center justify-between border-b border-white/10 px-3 pt-[max(env(safe-area-inset-top),8px)]">
+              <header className="flex min-h-14 shrink-0 items-center justify-between border-b border-white/10 px-3 pb-1 pt-[max(env(safe-area-inset-top),24px)]">
                 <button type="button" onClick={() => setReelStep("capture")} aria-label="Back to gallery" className="flex min-h-12 min-w-12 items-center justify-center text-2xl">‹</button>
                 <span className="text-sm font-bold">Edit reel</span>
                 <button type="button" onClick={() => setReelStep("details")} className="min-h-12 min-w-16 rounded-full bg-white px-4 text-sm font-bold text-black">Next ›</button>
@@ -560,7 +560,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
             </>
           ) : (
             <>
-              <header className="flex h-14 shrink-0 items-center justify-between border-b border-white/10 px-3 pt-[max(env(safe-area-inset-top),8px)]">
+              <header className="flex min-h-14 shrink-0 items-center justify-between border-b border-white/10 px-3 pb-1 pt-[max(env(safe-area-inset-top),24px)]">
                 <button type="button" onClick={() => setReelStep("editor")} aria-label="Back to editor" className="flex min-h-12 min-w-12 items-center justify-center text-2xl">‹</button>
                 <span className="text-sm font-bold">New reel</span>
                 <span className="min-w-12" />
