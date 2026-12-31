@@ -1,4 +1,5 @@
 name: Build BharatGram Android test APK
+# Native creator studio builds are isolated from the website application.
 
 on:
   push:
