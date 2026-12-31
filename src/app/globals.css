@@ -287,3 +287,57 @@ select {
 .bharat-mobile-footer>a,.bharat-mobile-footer>button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:100%}
 .bharat-mobile-footer .bharat-nav-label{display:block;font-size:10px;font-weight:600;line-height:12px;color:#14251a;white-space:nowrap}
 }
+
+/* Mobile-only creator studio polish. Desktop creator presentation is unchanged. */
+@media (max-width: 767px) {
+  .mobile-creator-timeline {
+    width: 100%;
+    padding: 10px 11px;
+    border: 1px solid rgba(255,255,255,.09);
+    border-radius: 13px;
+    background: #15161a;
+  }
+  .mobile-creator-tools {
+    display: flex;
+    gap: 7px;
+    width: 100%;
+    margin: 2px 0;
+    padding: 3px 0 7px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .mobile-creator-tools::-webkit-scrollbar { display: none; }
+  .mobile-creator-tool {
+    display: flex;
+    flex: 0 0 66px;
+    min-height: 62px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    border: 1px solid rgba(255,255,255,.09);
+    border-radius: 11px;
+    background: #191a1f;
+    color: #d4d5da;
+  }
+  .mobile-creator-tool span { font-size: 21px; line-height: 23px; }
+  .mobile-creator-tool small { font-size: 9px; font-weight: 700; }
+  .mobile-creator-tool.is-active {
+    border-color: #3dbb79;
+    background: #1b3528;
+    color: #9ce7b9;
+  }
+  .mobile-creator-tool-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding: 12px;
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 12px;
+    background: #191a1f;
+    color: #f4f4f5;
+  }
+  .mobile-creator-tool-panel strong { font-size: 12px; }
+  .mobile-creator-tool-panel span { color: #a6a8b0; font-size: 11px; line-height: 1.5; }
+}
