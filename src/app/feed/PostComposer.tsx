@@ -30,6 +30,9 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
   const [step, setStep] = useState<"camera" | "edit">("camera");
   const [media, setMedia] = useState<SelectedMedia[]>([]);
   const [caption, setCaption] = useState("");
+  const [shareToFeed, setShareToFeed] = useState(true);
+  const [coverFile, setCoverFile] = useState<File | null>(null);
+  const [coverPreview, setCoverPreview] = useState("");
   const [audioFile, setAudioFile] = useState<File | null>(null);
   const [overlayFile, setOverlayFile] = useState<File | null>(null);
   const [overlayPreview, setOverlayPreview] = useState("");
@@ -52,6 +55,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
   const longPressRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const overlayInputRef = useRef<HTMLInputElement>(null);
+  const coverInputRef = useRef<HTMLInputElement>(null);
   const audioInputRef = useRef<HTMLInputElement>(null);
   const previewUrlsRef = useRef<string[]>([]);
 
@@ -252,6 +256,26 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
     }
   }
 
+  function handleCoverChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] || null;
+    event.target.value = "";
+    if (!file) return;
+    if (!PHOTOS.includes(file.type)) {
+      setMessage("Choose a JPG, PNG or WEBP cover image.");
+      return;
+    }
+    if (file.size > MAX_FILE_SIZE) {
+      setMessage("Cover images must be 50 MB or smaller.");
+      return;
+    }
+    if (coverPreview) revokePreview(coverPreview);
+    const preview = URL.createObjectURL(file);
+    previewUrlsRef.current.push(preview);
+    setCoverFile(file);
+    setCoverPreview(preview);
+    setMessage("");
+  }
+
   function removeMedia(index: number) {
     setMedia((current) => {
       const item = current[index];
@@ -298,6 +322,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
     const uploaded: string[] = [];
     let audioPath: string | null = null;
     let overlayPath: string | null = null;
+    let coverPath: string | null = null;
     let postId = "";
     try {
       const folder = crypto.randomUUID();
@@ -321,6 +346,12 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
         if (error) throw error;
         uploaded.push(overlayPath);
       }
+      if (activeTab === "reel" && coverFile) {
+        coverPath = userId + "/" + folder + "/cover-" + coverFile.name.replace(/[^\\w.-]+/g, "_");
+        const { error: coverError } = await supabase.storage.from("posts").upload(coverPath, coverFile, { contentType: coverFile.type, upsert: false });
+        if (coverError) throw coverError;
+        uploaded.push(coverPath);
+      }
       const postType = activeTab === "reel" ? "reel" : media.length > 1 ? "carousel" : media[0].file.type.startsWith("video/") ? "video" : "photo";
       const { data: post, error: postError } = await supabase.from("posts").insert({
         user_id: userId,
@@ -328,7 +359,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
         content: caption.trim() || null,
         audio_storage_path: audioPath,
         overlay_storage_path: overlayPath,
-        editor_settings: { filter, ratio, fitMode, overlayText },
+        editor_settings: { filter, ratio, fitMode, overlayText, shareToFeed: activeTab === "reel" ? shareToFeed : true, coverStoragePath: coverPath },
       }).select("id").single();
       if (postError) throw postError;
       postId = post.id;
@@ -464,6 +495,26 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
               {editorTool === "filters" && <div className="flex flex-wrap gap-2">{(["normal", "warm", "mono", "vivid"] as FilterName[]).map((value) => <button key={value} type="button" onClick={() => setFilter(value)} className={"rounded-full px-4 py-2 text-xs font-semibold capitalize " + (filter === value ? "bg-white text-black" : "bg-white/10")}>{value}</button>)}</div>}
               {editorTool === "ratio" && <div className="flex flex-wrap gap-2">{(["original", "square", "portrait", "landscape"] as RatioName[]).map((value) => <button key={value} type="button" onClick={() => setRatio(value)} className={"rounded-full px-3 py-2 text-xs font-semibold capitalize " + (ratio === value ? "bg-white text-black" : "bg-white/10")}>{value}</button>)}</div>}
               {editorTool === "editor" && <div className="flex gap-2"><button type="button" onClick={() => setFitMode("cover")} className={"rounded-full px-4 py-2 text-xs " + (fitMode === "cover" ? "bg-white text-black" : "bg-white/10")}>Fill</button><button type="button" onClick={() => setFitMode("contain")} className={"rounded-full px-4 py-2 text-xs " + (fitMode === "contain" ? "bg-white text-black" : "bg-white/10")}>Fit</button></div>}
+              {activeTab === "reel" && (
+                <section className="rounded-2xl border border-white/15 bg-white/5 p-3">
+                  <div className="flex items-center gap-3">
+                    {coverPreview ? <img src={coverPreview} alt="Reel cover preview" className="h-20 w-14 rounded-lg object-cover" /> : <div className="flex h-20 w-14 items-center justify-center rounded-lg bg-white/10 text-2xl">▧</div>}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-bold">Reel cover</p>
+                      <p className="mt-1 text-[11px] leading-4 text-white/60">Optional. If you skip this, the video thumbnail will be used.</p>
+                      <input ref={coverInputRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={handleCoverChange} className="hidden" />
+                      <div className="mt-2 flex gap-2">
+                        <button type="button" onClick={() => coverInputRef.current?.click()} className="rounded-full bg-white/15 px-3 py-1.5 text-[11px] font-bold">{coverPreview ? "Change cover" : "Choose cover"}</button>
+                        {coverPreview && <button type="button" onClick={() => { revokePreview(coverPreview); setCoverPreview(""); setCoverFile(null); }} className="rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-semibold text-white/75">Remove</button>}
+                      </div>
+                    </div>
+                  </div>
+                  <label className="mt-3 flex items-center gap-3 border-t border-white/10 pt-3 text-xs font-semibold">
+                    <input type="checkbox" checked={shareToFeed} onChange={(event) => setShareToFeed(event.target.checked)} className="h-4 w-4 accent-green-500" />
+                    Also share to Home Feed
+                  </label>
+                </section>
+              )}
               <label className="text-xs font-bold text-white/80">Caption</label>
               <textarea value={caption} onChange={(event) => setCaption(event.target.value)} rows={3} maxLength={5000} placeholder="Write a caption…" className="w-full resize-none rounded-xl border border-white/20 bg-white/10 px-3 py-3 text-sm text-white outline-none" />
               {message && <p role="alert" className="text-xs text-red-300">{message}</p>}
