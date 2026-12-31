@@ -1,4 +1,5 @@
 name: BharatGram mobile validation
+# Validate the standalone native Android project independently of web files.
 
 on:
   pull_request:
