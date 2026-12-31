@@ -15,6 +15,8 @@ import {
 import { StatusBar as ExpoStatusBar } from "expo-status-bar";
 import { WebView } from "react-native-webview";
 import * as ImagePicker from "expo-image-picker";
+import { supabase } from "./src/lib/supabase";
+import { publishNativePost } from "./src/lib/publishing";
 
 const WebsiteView: any = WebView;
 const WEBSITE_URL = "https://bharatgram-git-feature-native-mobile-foundation-play-bold1.vercel.app/?x-vercel-protection-bypass=b8nKGlDKFh4wEfh23kNMPjy8qivFKQ1R&x-vercel-set-bypass-cookie=true";
@@ -62,6 +64,39 @@ const CREATE_BRIDGE = `
 true;
 `;
 
+const AUTH_SESSION_BRIDGE = `
+(function () {
+  if (window.__bharatgramNativeAuthBridge) return;
+  window.__bharatgramNativeAuthBridge = true;
+  function sendSession() {
+    try {
+      for (var i = 0; i < localStorage.length; i += 1) {
+        var key = localStorage.key(i);
+        if (!key || !/-auth-token$/.test(key)) continue;
+        var value = JSON.parse(localStorage.getItem(key) || "null");
+        var session = value && (value.access_token ? value : value.currentSession || value.session);
+        if (session && session.access_token && session.refresh_token && window.ReactNativeWebView) {
+          window.ReactNativeWebView.postMessage(JSON.stringify({
+            type: "bharatgram:auth-session",
+            access_token: session.access_token,
+            refresh_token: session.refresh_token
+          }));
+          return;
+        }
+      }
+    } catch (_) {}
+  }
+  sendSession();
+  var originalSetItem = Storage.prototype.setItem;
+  Storage.prototype.setItem = function (key, value) {
+    originalSetItem.call(this, key, value);
+    if (/-auth-token$/.test(String(key))) sendSession();
+  };
+  window.addEventListener("focus", sendSession);
+})();
+true;
+`;
+
 export default function App() {
   const webViewRef = useRef<any>(null);
   const [canGoBack, setCanGoBack] = useState(false);
@@ -73,6 +108,8 @@ export default function App() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [activeTool, setActiveTool] = useState<ToolName>("Trim");
   const [caption, setCaption] = useState("");
+  const [publishing, setPublishing] = useState(false);
+  const [publishMessage, setPublishMessage] = useState("");
   const [mediaKind, setMediaKind] = useState<"photo" | "video" | "reel">("photo");
   const hasLoadedOnce = useRef(false);
 
@@ -122,7 +159,22 @@ export default function App() {
   }, []);
 
   const onWebMessage = useCallback((event: { nativeEvent: { data: string } }) => {
-    if (event.nativeEvent.data === "bharatgram:open-creator") openCreator();
+    const data = event.nativeEvent.data;
+    if (data === "bharatgram:open-creator") {
+      openCreator();
+      return;
+    }
+    try {
+      const message = JSON.parse(data);
+      if (message?.type === "bharatgram:auth-session" && supabase && message.access_token && message.refresh_token) {
+        void supabase.auth.setSession({
+          access_token: message.access_token,
+          refresh_token: message.refresh_token,
+        }).catch(() => undefined);
+      }
+    } catch {
+      // Ignore unrelated WebView messages.
+    }
   }, [openCreator]);
 
   const chooseFromLibrary = useCallback(async (kind: "photo" | "video" | "reel") => {
@@ -158,6 +210,23 @@ export default function App() {
       setCreatorMode("edit");
     }
   }, []);
+
+  const publishPost = useCallback(async () => {
+    if (publishing || media.length === 0) return;
+    setPublishing(true);
+    setPublishMessage("");
+    try {
+      await publishNativePost(media, caption, { activeTool });
+      setCreatorOpen(false);
+      setMedia([]);
+      setCaption("");
+      webViewRef.current?.reload();
+    } catch (error) {
+      setPublishMessage(error instanceof Error ? error.message : "Unable to share this post. Please try again.");
+    } finally {
+      setPublishing(false);
+    }
+  }, [publishing, media, caption, activeTool]);
 
   const currentMedia = media[activeIndex];
   const isVideo = currentMedia?.type === "video";
@@ -289,8 +358,10 @@ export default function App() {
           <View style={styles.detailOption}><Text style={styles.detailOptionIcon}>＠</Text><View style={styles.tileCopy}><Text style={styles.tileTitle}>Tag people</Text><Text style={styles.tileDescription}>Mention people in your post</Text></View><Text style={styles.tileArrow}>›</Text></View>
           <View style={styles.detailOption}><Text style={styles.detailOptionIcon}>⌖</Text><View style={styles.tileCopy}><Text style={styles.tileTitle}>Add location</Text><Text style={styles.tileDescription}>Let people know where this was taken</Text></View><Text style={styles.tileArrow}>›</Text></View>
           <View style={styles.detailOption}><Text style={styles.detailOptionIcon}>☷</Text><View style={styles.tileCopy}><Text style={styles.tileTitle}>Accessibility</Text><Text style={styles.tileDescription}>Add alternative text for your media</Text></View><Text style={styles.tileArrow}>›</Text></View>
-          <View style={styles.draftNotice}><Text style={styles.draftNoticeText}>This is a creator-studio preview. Publishing and upload integration will be connected in a later stage.</Text></View>
-          <Pressable style={styles.publishDisabled} disabled><Text style={styles.publishDisabledText}>Share · Coming soon</Text></Pressable>
+          {publishMessage ? <View style={styles.draftNotice}><Text style={styles.draftNoticeText}>{publishMessage}</Text></View> : null}
+          <Pressable style={[styles.publishDisabled, styles.publishEnabled]} disabled={publishing || media.length === 0} onPress={() => void publishPost()}>
+            {publishing ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.publishEnabledText}>Share post</Text>}
+          </Pressable>
         </ScrollView>
       )}
     </View>
@@ -317,7 +388,7 @@ export default function App() {
             mixedContentMode="never"
             cacheEnabled
             pullToRefreshEnabled={Platform.OS === "android"}
-            injectedJavaScriptBeforeContentLoaded={CREATE_BRIDGE}
+            injectedJavaScriptBeforeContentLoaded={CREATE_BRIDGE + AUTH_SESSION_BRIDGE}
             onMessage={onWebMessage}
             onNavigationStateChange={handleNavigationChange}
             onShouldStartLoadWithRequest={handleShouldStartLoad}
@@ -466,4 +537,6 @@ const styles = StyleSheet.create({
   draftNoticeText: { color: "#E6C995", fontSize: 11, lineHeight: 17 },
   publishDisabled: { marginTop: 20, height: 48, borderRadius: 24, backgroundColor: "#3A3C42", alignItems: "center", justifyContent: "center" },
   publishDisabledText: { color: "#A6A8AE", fontSize: 13, fontWeight: "800" },
+  publishEnabled: { backgroundColor: "#168B4B" },
+  publishEnabledText: { color: "#FFFFFF", fontSize: 13, fontWeight: "800" },
 });
