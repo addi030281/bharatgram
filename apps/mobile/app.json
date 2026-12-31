@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "BharatGram Test",
+    "slug": "bharatgram-test-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "scheme": "bharatgram",
+    "splash": {
+      "backgroundColor": "#FFFDF8"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.thebharatgram.app"
+    },
+    "android": {
+      "package": "com.thebharatgram.test",
+      "versionCode": 3,
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "BharatGram needs access to your photos and videos so you can share them.",
+          "cameraPermission": "BharatGram uses your camera to create posts and Reels.",
+          "microphonePermission": "BharatGram uses your microphone when recording videos."
+        }
+      ]
+    ]
+  }
+}

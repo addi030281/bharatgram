@@ -1,0 +1,87 @@
+name: Build BharatGram Android test APK
+
+on:
+  push:
+    branches:
+      - "feature/native-mobile-foundation"
+    paths:
+      - "apps/mobile/**"
+      - ".github/workflows/mobile-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android-apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: https://pjoptcsgvrdiuertcgvw.supabase.co
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_AwSRIaSSNYmuvtTCPTVb3w_qyQLH9qT
+    steps:
+      - name: Check out mobile source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install JavaScript dependencies
+        run: npm install --no-audit --no-fund
+      - name: Validate TypeScript
+        run: npm run typecheck
+      - name: Generate native Android project
+        run: npx expo prebuild --platform android --non-interactive --no-install
+      - name: Build standalone release APK with bundled JavaScript
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleRelease --no-daemon
+      - name: Verify safe update compatibility with test-4
+        working-directory: .
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="apps/mobile/android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          curl -fL --retry 3 "https://github.com/${GITHUB_REPOSITORY}/releases/download/bharatgram-mobile-test-4/app-release.apk" -o test-4.apk
+          APKSIGNER="$(find "${ANDROID_HOME}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          AAPT="${APKSIGNER%/apksigner}/aapt"
+          test -x "$APKSIGNER"
+          test -x "$AAPT"
+          "$APKSIGNER" verify --print-certs test-4.apk > test-4-certificate.txt
+          "$APKSIGNER" verify --print-certs "$APK" > replacement-certificate.txt
+          TEST4_CERT="$(grep -i 'certificate SHA-256 digest:' test-4-certificate.txt | head -n 1 | sed 's/.*digest: //')"
+          NEW_CERT="$(grep -i 'certificate SHA-256 digest:' replacement-certificate.txt | head -n 1 | sed 's/.*digest: //')"
+          if [ -z "$TEST4_CERT" ] || [ -z "$NEW_CERT" ] || [ "$TEST4_CERT" != "$NEW_CERT" ]; then
+            echo "Unsafe replacement: signing certificate does not match test-4."
+            exit 1
+          fi
+          TEST4_VERSION="$( "$AAPT" dump badging test-4.apk | sed -n "s/.*versionCode='\\([^']*\\)'.*/\\1/p" | head -n 1 )"
+          NEW_VERSION="$( "$AAPT" dump badging "$APK" | sed -n "s/.*versionCode='\\([^']*\\)'.*/\\1/p" | head -n 1 )"
+          echo "TEST4_VERSION_CODE=$TEST4_VERSION"
+          echo "REPLACEMENT_VERSION_CODE=$NEW_VERSION"
+          if [ -z "$TEST4_VERSION" ] || [ -z "$NEW_VERSION" ] || [ "$NEW_VERSION" -le "$TEST4_VERSION" ]; then
+            echo "Unsafe replacement: Android versionCode must increase."
+            exit 1
+          fi
+          echo "SAFE_UPDATE_CHECK=PASSED"
+      - name: Publish public test APK download
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          APK="apps/mobile/android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          TAG="bharatgram-mobile-test-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" "$APK" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "BharatGram Android Test Build #${GITHUB_RUN_NUMBER}" \
+            --notes "Standalone Android release APK for device testing. This build opens the approved BharatGram mobile website inside the Android app. Its signing certificate and versionCode were checked against test-4 before publishing." \
+            --prerelease

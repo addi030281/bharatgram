@@ -3,7 +3,7 @@
 
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 
 type PublicProfile = {
@@ -25,6 +25,14 @@ type ProfileStats = {
 type ProfileRelationship = {
   is_followed_by_me: boolean;
   follows_me: boolean;
+};
+
+type PublicReel = {
+  id: string;
+  content: string | null;
+  created_at: string;
+  coverUrl: string | null;
+  videoUrl: string;
 };
 
 const emptyStats: ProfileStats = {
@@ -102,6 +110,7 @@ async function readSocialData(profileId: string, viewerId: string | null) {
 
 function PublicProfileContent() {
   const params = useParams<{ username: string }>();
+  const router = useRouter();
   const username = params.username || "";
 
   const [profile, setProfile] = useState<PublicProfile | null>(null);
@@ -114,6 +123,8 @@ function PublicProfileContent() {
   const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState("");
   const [socialError, setSocialError] = useState("");
+  const [reels, setReels] = useState<PublicReel[]>([]);
+  const [reelsLoading, setReelsLoading] = useState(true);
 
   const isOwnProfile = Boolean(
     profile && userId && profile.id === userId
@@ -174,6 +185,63 @@ function PublicProfileContent() {
       active = false;
     };
   }, [username]);
+
+  useEffect(() => {
+    if (!profile) return;
+
+    let active = true;
+
+    async function loadPublicReels() {
+      try {
+        const { data: reelRows, error: reelError } = await supabase
+          .from("posts")
+          .select("id, content, created_at, editor_settings")
+          .eq("user_id", profile!.id)
+          .eq("post_type", "reel")
+          .order("created_at", { ascending: false });
+        if (reelError) throw reelError;
+        const rows = reelRows || [];
+        if (rows.length === 0) {
+          if (active) setReels([]);
+          return;
+        }
+        const ids = rows.map((row) => row.id);
+        const { data: mediaRows, error: mediaError } = await supabase
+          .from("post_media")
+          .select("id, post_id, storage_path, position")
+          .in("post_id", ids)
+          .eq("media_type", "video")
+          .order("position", { ascending: true });
+        if (mediaError) throw mediaError;
+        const formatted = await Promise.all(rows.map(async (row) => {
+          const media = (mediaRows || []).find((item) => item.post_id === row.id);
+          if (!media) return null;
+          const { data: videoData, error: videoError } = await supabase.storage.from("posts").createSignedUrl(media.storage_path, 60 * 60);
+          if (videoError || !videoData?.signedUrl) return null;
+          const settings = (row.editor_settings || {}) as Record<string, unknown>;
+          const coverPath = typeof settings.coverStoragePath === "string" ? settings.coverStoragePath : "";
+          let coverUrl: string | null = null;
+          if (coverPath) {
+            const { data: coverData, error: coverError } = await supabase.storage.from("posts").createSignedUrl(coverPath, 60 * 60);
+            if (!coverError) coverUrl = coverData?.signedUrl || null;
+          }
+          return { id: row.id, content: row.content, created_at: row.created_at, coverUrl, videoUrl: videoData.signedUrl };
+        }));
+        if (active) setReels(formatted.filter((item): item is PublicReel => item !== null));
+      } catch (reelLoadError) {
+        console.error("Public profile Reels loading error:", reelLoadError);
+        if (active) setReels([]);
+      } finally {
+        if (active) setReelsLoading(false);
+      }
+    }
+
+    void loadPublicReels();
+
+    return () => {
+      active = false;
+    };
+  }, [profile]);
 
   useEffect(() => {
     if (!profile) return;
@@ -450,14 +518,30 @@ function PublicProfileContent() {
           </div>
         </section>
 
-        <section
-          id="posts-grid"
-          className="mt-6 scroll-mt-6 rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-sm"
-        >
-          <h2 className="text-lg font-bold text-slate-900">Posts</h2>
-          <p className="mt-2 text-sm text-slate-500">
-            This profile&apos;s post gallery will appear here.
-          </p>
+        <section id="posts-grid" className="mt-6 scroll-mt-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+          <div className="mb-5 flex items-center justify-between border-b border-slate-100 pb-4">
+            <h2 className="text-sm font-extrabold tracking-[0.16em] text-slate-800">REELS</h2>
+            <span className="text-xs font-semibold text-slate-400">{formatCount(reels.length)}</span>
+          </div>
+          {reelsLoading ? (
+            <div className="flex min-h-40 items-center justify-center"><div className="h-8 w-8 animate-spin rounded-full border-4 border-green-100 border-t-green-700" /></div>
+          ) : reels.length === 0 ? (
+            <div className="flex min-h-40 flex-col items-center justify-center text-center">
+              <span className="text-4xl text-slate-300">▶</span>
+              <p className="mt-3 text-sm font-semibold text-slate-700">No Reels yet</p>
+              <p className="mt-1 text-xs text-slate-500">Reels shared by this creator will appear here.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-4">
+              {reels.map((reel, index) => (
+                <button key={reel.id} type="button" onClick={() => router.push(`/feed?open=reels&postId=${encodeURIComponent(reel.id)}`)} aria-label={`Watch Reel ${index + 1}`} className="group relative aspect-[9/16] overflow-hidden rounded-xl bg-black text-left shadow-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-green-600 sm:rounded-2xl">
+                  {reel.coverUrl ? <img src={reel.coverUrl} alt={reel.content || "Reel cover"} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" /> : <video src={reel.videoUrl} muted playsInline preload="metadata" className="h-full w-full object-cover" />}
+                  <span className="absolute inset-0 flex items-center justify-center bg-black/10 text-3xl text-white drop-shadow-lg">▶</span>
+                  {reel.content && <span className="absolute inset-x-0 bottom-0 line-clamp-2 bg-gradient-to-t from-black/80 to-transparent px-3 pb-3 pt-8 text-xs font-semibold text-white">{reel.content}</span>}
+                </button>
+              ))}
+            </div>
+          )}
         </section>
       </div>
     </main>
