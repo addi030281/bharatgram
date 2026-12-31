@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabase";
 type CreateTab = "post" | "story" | "reel" | "live";
 type SelectedMedia = { file: File; previewUrl: string };
 type FilterName = "normal" | "warm" | "mono" | "vivid";
-type RatioName = "original" | "square" | "portrait" | "landscape";
+type RatioName = "original" | "square" | "portrait" | "landscape" | "vertical";
 
 type PostComposerProps = {
   userId: string;
@@ -304,6 +304,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
       setCoverFile(null);
       setCoverPreview("");
       setShareToFeed(true);
+      setRatio("vertical");
       setActiveTab("reel");
       setMedia((current) => {
         current.forEach((item) => revokePreview(item.previewUrl));
@@ -395,7 +396,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
 
   const currentMedia = media[media.length - 1];
   const filterStyle = filter === "warm" ? "sepia(.22) saturate(1.2)" : filter === "mono" ? "grayscale(1)" : filter === "vivid" ? "saturate(1.65) contrast(1.08)" : "none";
-  const ratioClass = ratio === "square" ? "aspect-square" : ratio === "portrait" ? "aspect-[4/5]" : ratio === "landscape" ? "aspect-[1.91/1]" : "max-h-full";
+  const ratioClass = ratio === "vertical" ? "aspect-[9/16]" : ratio === "square" ? "aspect-square" : ratio === "portrait" ? "aspect-[4/5]" : ratio === "landscape" ? "aspect-[1.91/1]" : "max-h-full";
   const galleryAccept = activeTab === "reel" ? "video/mp4,video/quicktime,video/webm" : "image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm";
 
   return (
@@ -413,7 +414,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
               </div>
             </div>
             {settingsOpen && <div className="absolute right-4 top-[max(calc(env(safe-area-inset-top)+62px),76px)] z-30 w-56 rounded-2xl border border-white/15 bg-black/85 p-4 shadow-2xl backdrop-blur-xl"><p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/70">Camera settings</p><p className="text-xs leading-5 text-white/75">Camera and microphone permissions are controlled by your phone browser. Flash availability depends on the device.</p><button type="button" onClick={() => setSettingsOpen(false)} className="mt-3 w-full rounded-lg bg-white/15 py-2 text-xs font-bold">Done</button></div>}
-            {currentMedia && <div className="absolute bottom-4 left-4 z-20 flex gap-1 rounded-full bg-black/55 p-1 backdrop-blur">{(["original", "square", "portrait", "landscape"] as RatioName[]).map((value) => <button key={value} type="button" onClick={() => setRatio(value)} className={"rounded-full px-2 py-1 text-[10px] font-bold " + (ratio === value ? "bg-white text-black" : "text-white")}>{value === "original" ? "Original" : value === "square" ? "1:1" : value === "portrait" ? "4:5" : "16:9"}</button>)}</div>}
+            {currentMedia && <div className="absolute bottom-4 left-4 z-20 flex gap-1 rounded-full bg-black/55 p-1 backdrop-blur">{(["original", "vertical", "square", "portrait", "landscape"] as RatioName[]).map((value) => <button key={value} type="button" onClick={() => setRatio(value)} className={"rounded-full px-2 py-1 text-[10px] font-bold " + (ratio === value ? "bg-white text-black" : "text-white")}>{value === "original" ? "Original" : value === "vertical" ? "9:16" : value === "square" ? "1:1" : value === "portrait" ? "4:5" : "16:9"}</button>)}</div>}
             {!cameraReady && (
               <div className="absolute inset-0 flex items-center justify-center px-8 text-center">
                 <div><div className="mb-3 text-5xl">◉</div><p className="text-sm font-semibold">Opening camera…</p><p className="mt-2 text-xs text-white/60">{cameraError || "Allow camera access when your browser asks."}</p></div>
@@ -502,7 +503,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
               {(audioFile || overlayFile) && <div className="flex flex-wrap gap-2 text-[11px] text-white/65">{audioFile && <span className="rounded-full bg-white/10 px-3 py-1">♫ {audioFile.name}</span>}{overlayFile && <span className="rounded-full bg-white/10 px-3 py-1">▧ {overlayFile.name}</span>}</div>}
               {editorTool === "text" && <input value={overlayText} onChange={(event) => setOverlayText(event.target.value)} placeholder="Add text over your photo or video" className="w-full rounded-xl border border-white/20 bg-white/10 px-3 py-3 text-sm text-white outline-none" />}
               {editorTool === "filters" && <div className="flex flex-wrap gap-2">{(["normal", "warm", "mono", "vivid"] as FilterName[]).map((value) => <button key={value} type="button" onClick={() => setFilter(value)} className={"rounded-full px-4 py-2 text-xs font-semibold capitalize " + (filter === value ? "bg-white text-black" : "bg-white/10")}>{value}</button>)}</div>}
-              {editorTool === "ratio" && <div className="flex flex-wrap gap-2">{(["original", "square", "portrait", "landscape"] as RatioName[]).map((value) => <button key={value} type="button" onClick={() => setRatio(value)} className={"rounded-full px-3 py-2 text-xs font-semibold capitalize " + (ratio === value ? "bg-white text-black" : "bg-white/10")}>{value}</button>)}</div>}
+              {editorTool === "ratio" && <div className="flex flex-wrap gap-2">{(["original", "vertical", "square", "portrait", "landscape"] as RatioName[]).map((value) => <button key={value} type="button" onClick={() => setRatio(value)} className={"rounded-full px-3 py-2 text-xs font-semibold capitalize " + (ratio === value ? "bg-white text-black" : "bg-white/10")}>{value === "vertical" ? "9:16" : value}</button>)}</div>}
               {editorTool === "editor" && <div className="flex gap-2"><button type="button" onClick={() => setFitMode("cover")} className={"rounded-full px-4 py-2 text-xs " + (fitMode === "cover" ? "bg-white text-black" : "bg-white/10")}>Fill</button><button type="button" onClick={() => setFitMode("contain")} className={"rounded-full px-4 py-2 text-xs " + (fitMode === "contain" ? "bg-white text-black" : "bg-white/10")}>Fit</button></div>}
               {activeTab === "reel" && (
                 <section className="rounded-2xl border border-white/15 bg-white/5 p-3">
