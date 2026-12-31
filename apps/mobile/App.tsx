@@ -57,6 +57,7 @@ const CREATE_BRIDGE = `
         /(^|\\/)create(\\/|$)/.test(href) || /(^|\\/)new-post(\\/|$)/.test(href)) {
       event.preventDefault();
       event.stopPropagation();
+      if (window.__bharatgramSendAuthSession) window.__bharatgramSendAuthSession();
       if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage('bharatgram:open-creator');
     }
   }, true);
@@ -68,30 +69,60 @@ const AUTH_SESSION_BRIDGE = `
 (function () {
   if (window.__bharatgramNativeAuthBridge) return;
   window.__bharatgramNativeAuthBridge = true;
+  function decodeCookie(value) {
+    try {
+      value = decodeURIComponent(value);
+      if (value.indexOf("base64-") === 0) {
+        var encoded = value.slice(7).replace(/-/g, "+").replace(/_/g, "/");
+        while (encoded.length % 4) encoded += "=";
+        return JSON.parse(decodeURIComponent(Array.prototype.map.call(atob(encoded), function (c) {
+          return "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2);
+        }).join("")));
+      }
+      return JSON.parse(value);
+    } catch (_) { return null; }
+  }
   function sendSession() {
     try {
+      var session = null;
       for (var i = 0; i < localStorage.length; i += 1) {
         var key = localStorage.key(i);
         if (!key || !/-auth-token$/.test(key)) continue;
         var value = JSON.parse(localStorage.getItem(key) || "null");
-        var session = value && (value.access_token ? value : value.currentSession || value.session);
-        if (session && session.access_token && session.refresh_token && window.ReactNativeWebView) {
-          window.ReactNativeWebView.postMessage(JSON.stringify({
-            type: "bharatgram:auth-session",
-            access_token: session.access_token,
-            refresh_token: session.refresh_token
-          }));
-          return;
-        }
+        session = value && (value.access_token ? value : value.currentSession || value.session);
+        if (session && session.access_token && session.refresh_token) break;
+      }
+      if (!session) {
+        var cookies = document.cookie.split(";").map(function (part) { return part.trim(); });
+        var groups = {};
+        cookies.forEach(function (part) {
+          var at = part.indexOf("=");
+          if (at < 0) return;
+          var name = part.slice(0, at);
+          var match = name.match(/^(sb-.+-auth-token)(?:\\.(\\d+))?$/);
+          if (!match) return;
+          var root = match[1];
+          if (!groups[root]) groups[root] = [];
+          groups[root].push({ index: match[2] ? Number(match[2]) : 0, value: part.slice(at + 1) });
+        });
+        Object.keys(groups).some(function (root) {
+          var combined = groups[root].sort(function (a, b) { return a.index - b.index; }).map(function (item) { return item.value; }).join("");
+          var parsed = decodeCookie(combined);
+          session = parsed && (parsed.access_token ? parsed : parsed.currentSession || parsed.session);
+          return Boolean(session && session.access_token && session.refresh_token);
+        });
+      }
+      if (session && session.access_token && session.refresh_token && window.ReactNativeWebView) {
+        window.ReactNativeWebView.postMessage(JSON.stringify({
+          type: "bharatgram:auth-session",
+          access_token: session.access_token,
+          refresh_token: session.refresh_token
+        }));
       }
     } catch (_) {}
   }
+  window.__bharatgramSendAuthSession = sendSession;
   sendSession();
-  var originalSetItem = Storage.prototype.setItem;
-  Storage.prototype.setItem = function (key, value) {
-    originalSetItem.call(this, key, value);
-    if (/-auth-token$/.test(String(key))) sendSession();
-  };
   window.addEventListener("focus", sendSession);
 })();
 true;
