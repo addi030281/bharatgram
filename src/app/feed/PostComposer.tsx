@@ -153,6 +153,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
   const coverInputRef = useRef<HTMLInputElement>(null);
   const audioInputRef = useRef<HTMLInputElement>(null);
   const previewUrlsRef = useRef<string[]>([]);
+  const uploadFolderRef = useRef(crypto.randomUUID());
 
   const stopCamera = useCallback(() => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -431,7 +432,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
     let coverPath: string | null = null;
     let postId = "";
     try {
-      const folder = crypto.randomUUID();
+      const folder = uploadFolderRef.current;
       for (let index = 0; index < media.length; index += 1) {
         const item = media[index];
         const safeName = item.file.name.replace(/[^a-zA-Z0-9._-]+/g, "_");
