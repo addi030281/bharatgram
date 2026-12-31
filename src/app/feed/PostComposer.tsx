@@ -37,13 +37,14 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
   const [filter, setFilter] = useState<FilterName>("normal");
   const [ratio, setRatio] = useState<RatioName>("original");
   const [fitMode, setFitMode] = useState<"cover" | "contain">("cover");
+  const [playbackSpeed, setPlaybackSpeed] = useState(1);
   const [cameraFacing, setCameraFacing] = useState<"environment" | "user">("environment");
   const [cameraReady, setCameraReady] = useState(false);
   const [recording, setRecording] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [message, setMessage] = useState("");
   const [cameraError, setCameraError] = useState("");
-  const [editorTool, setEditorTool] = useState<"text" | "filters" | "ratio" | "editor" | null>(null);
+  const [editorTool, setEditorTool] = useState<"text" | "filters" | "ratio" | "editor" | "trim" | "adjust" | "speed" | null>(null);
   const cameraRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -446,12 +447,12 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
           <div className="min-h-0 flex-1 overflow-y-auto p-4">
             <div className="mx-auto flex w-full max-w-md flex-col gap-4">
               <div className={"relative mx-auto flex w-full max-w-sm items-center justify-center overflow-hidden rounded-xl bg-black " + ratioClass} style={{ filter: filterStyle, maxHeight: "52vh" }}>
-                {currentMedia?.file.type.startsWith("video/") ? <video src={currentMedia.previewUrl} controls playsInline className="max-h-[52vh] w-full object-contain" /> : currentMedia ? <img src={currentMedia.previewUrl} alt="Edited media preview" className={"max-h-[52vh] w-full " + (fitMode === "cover" ? "object-cover" : "object-contain")} /> : null}
+                {currentMedia?.file.type.startsWith("video/") ? <video src={currentMedia.previewUrl} controls playsInline onLoadedMetadata={(event) => { event.currentTarget.playbackRate = playbackSpeed; }} className="max-h-[52vh] w-full object-contain" /> : currentMedia ? <img src={currentMedia.previewUrl} alt="Edited media preview" className={"max-h-[52vh] w-full " + (fitMode === "cover" ? "object-cover" : "object-contain")} /> : null}
                 {overlayPreview && <img src={overlayPreview} alt="Image overlay" className="pointer-events-none absolute inset-1/4 h-1/2 w-1/2 object-contain drop-shadow-lg" />}
                 {overlayText && <span className="pointer-events-none absolute bottom-8 left-3 right-3 text-center text-2xl font-black text-white drop-shadow-[0_2px_5px_rgba(0,0,0,.9)]">{overlayText}</span>}
               </div>
-              {media.length > 1 && <div className="flex gap-2 overflow-x-auto">{media.map((item, index) => <button key={item.previewUrl} type="button" onClick={() => setMedia((current) => [...current.slice(0, index), ...current.slice(index + 1), current[index]])} className="h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-white/30">{item.file.type.startsWith("video/") ? <video src={item.previewUrl} className="h-full w-full object-cover" /> : <img src={item.previewUrl} alt="" className="h-full w-full object-cover" />}</button>)}</div>}
-              <div className="grid grid-cols-4 gap-2">
+              {media.length > 0 && <div className="mobile-creator-timeline md:hidden"><div className="mb-2 flex items-center justify-between"><span className="text-[10px] font-extrabold tracking-[.16em] text-white/65">TIMELINE</span><span className="text-[10px] text-white/45">{media.length} {media.length === 1 ? "clip" : "clips"} · tap to select</span></div><div className="flex gap-2 overflow-x-auto pb-1">{media.map((item, index) => <button key={item.previewUrl} type="button" onClick={() => setMedia((current) => [...current.slice(0, index), ...current.slice(index + 1), current[index]])} aria-label={"Select timeline item " + (index + 1)} className="relative h-[58px] w-[58px] shrink-0 overflow-hidden rounded-lg border-2 border-emerald-400 bg-white/10">{item.file.type.startsWith("video/") ? <video src={item.previewUrl} className="h-full w-full object-cover" /> : <img src={item.previewUrl} alt="" className="h-full w-full object-cover" />}<span className="absolute bottom-1 right-1 rounded bg-black/70 px-1 text-[9px] font-bold">{index + 1}</span></button>)}<button type="button" onClick={() => fileInputRef.current?.click()} className="flex h-[58px] w-[58px] shrink-0 items-center justify-center rounded-lg border border-dashed border-white/40 text-2xl text-white/70" aria-label="Add clip">＋</button></div></div>}
+              <div className="hidden grid-cols-4 gap-2 md:grid">
                 {(["text", "filters", "ratio", "editor"] as const).map((tool) => <button key={tool} type="button" onClick={() => setEditorTool((current) => current === tool ? null : tool)} className={"rounded-xl px-2 py-3 text-xs font-bold capitalize " + (editorTool === tool ? "bg-white text-black" : "bg-white/10 text-white")}>{tool}</button>)}
                 <button type="button" onClick={() => fileInputRef.current?.click()} className="rounded-xl bg-white/10 px-2 py-3 text-xs font-bold">Add media</button>
                 <button type="button" onClick={() => audioInputRef.current?.click()} className="rounded-xl bg-white/10 px-2 py-3 text-xs font-bold">Audio</button>
@@ -459,6 +460,21 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
                 <input ref={audioInputRef} type="file" accept="audio/*" className="hidden" onChange={(event) => { const file = event.target.files?.[0] || null; if (file && file.size <= MAX_FILE_SIZE) setAudioFile(file); else if (file) setMessage("Audio files must be 50 MB or smaller."); event.target.value = ""; }} />
                 <input ref={overlayInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(event) => { const file = event.target.files?.[0] || null; if (file) { if (overlayPreview) revokePreview(overlayPreview); const url = URL.createObjectURL(file); previewUrlsRef.current.push(url); setOverlayPreview(url); setOverlayFile(file); } event.target.value = ""; }} />
               </div>
+              <div className="mobile-creator-tools md:hidden">
+                {([
+                  ["trim", "✂", "Trim"],
+                  ["ratio", "▣", "Crop"],
+                  ["filters", "◐", "Filters"],
+                  ["adjust", "☷", "Adjust"],
+                  ["audio", "♫", "Audio"],
+                  ["text", "T", "Text"],
+                  ["stickers", "☺", "Stickers"],
+                  ["speed", "◷", "Speed"],
+                ] as const).map(([tool, icon, label]) => <button key={tool} type="button" onClick={() => { if (tool === "audio") { audioInputRef.current?.click(); return; } if (tool === "stickers") { overlayInputRef.current?.click(); return; } setEditorTool((current) => current === tool ? null : tool); }} className={"mobile-creator-tool " + (editorTool === tool ? "is-active" : "")}><span>{icon}</span><small>{label}</small></button>)}
+              </div>
+              {editorTool === "trim" && <div className="mobile-creator-tool-panel"><strong>Clip trimming</strong><span>Choose a video clip in the timeline. Detailed trim handles are coming in the next editor update.</span></div>}
+              {editorTool === "adjust" && <div className="mobile-creator-tool-panel"><strong>Adjust image</strong><span>Brightness, contrast and warmth controls are being prepared.</span></div>}
+              {editorTool === "speed" && <div className="mobile-creator-tool-panel"><strong>Playback speed</strong><div className="flex gap-2">{[0.5, 1, 1.5, 2].map((speed) => <button key={speed} type="button" onClick={() => setPlaybackSpeed(speed)} className={"rounded-full px-3 py-2 text-xs font-bold " + (playbackSpeed === speed ? "bg-white text-black" : "bg-white/10 text-white")}>{speed}×</button>)}</div></div>}
               {(audioFile || overlayFile) && <div className="flex flex-wrap gap-2 text-[11px] text-white/65">{audioFile && <span className="rounded-full bg-white/10 px-3 py-1">♫ {audioFile.name}</span>}{overlayFile && <span className="rounded-full bg-white/10 px-3 py-1">▧ {overlayFile.name}</span>}</div>}
               {editorTool === "text" && <input value={overlayText} onChange={(event) => setOverlayText(event.target.value)} placeholder="Add text over your photo or video" className="w-full rounded-xl border border-white/20 bg-white/10 px-3 py-3 text-sm text-white outline-none" />}
               {editorTool === "filters" && <div className="flex flex-wrap gap-2">{(["normal", "warm", "mono", "vivid"] as FilterName[]).map((value) => <button key={value} type="button" onClick={() => setFilter(value)} className={"rounded-full px-4 py-2 text-xs font-semibold capitalize " + (filter === value ? "bg-white text-black" : "bg-white/10")}>{value}</button>)}</div>}
