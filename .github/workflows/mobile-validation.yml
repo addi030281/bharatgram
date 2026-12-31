@@ -8,6 +8,7 @@ on:
   push:
     branches:
       - "feature/native-mobile-foundation"
+      - "feature/native-creator-studio"
     paths:
       - "apps/mobile/**"
       - ".github/workflows/mobile-validation.yml"
