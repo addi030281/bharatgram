@@ -60,41 +60,26 @@ export default function TrackedPostVideo({
       countedThisPlaybackCycle = true;
       recording = true;
 
-      const { error: eventError } = await supabase
-        .from("post_view_events")
-        .insert({
-          post_id: postId,
-          media_id: mediaId,
-          viewer_id: userId,
-          play_id: crypto.randomUUID(),
-          event_type: "play",
-        });
+      const { data, error } = await supabase.rpc("record_post_play", {
+        p_post_id: postId,
+        p_media_id: mediaId,
+        p_play_id: crypto.randomUUID(),
+      });
 
-      if (eventError) {
-        if (eventError.code !== "23505") {
-          console.error("Video view event recording error:", eventError);
-        }
+      if (error) {
+        console.error("Video view event recording error:", error);
         countedThisPlaybackCycle = false;
         recording = false;
         return;
       }
 
-      const { error: uniqueViewError } = await supabase
-        .from("post_views")
-        .upsert(
-          { post_id: postId, viewer_id: userId },
-          { onConflict: "post_id,viewer_id", ignoreDuplicates: true }
+      if (data === true) {
+        window.dispatchEvent(
+          new CustomEvent("bharatgram:post-view-counted", {
+            detail: { postId },
+          })
         );
-
-      if (uniqueViewError) {
-        console.error("Unique post viewer recording error:", uniqueViewError);
       }
-
-      window.dispatchEvent(
-        new CustomEvent("bharatgram:post-view-counted", {
-          detail: { postId },
-        })
-      );
 
       recording = false;
     };
@@ -117,13 +102,11 @@ export default function TrackedPostVideo({
         if (video.loop && Number.isFinite(video.duration) && video.duration > 0) {
           elapsed = video.duration - lastCurrentTime + currentTime;
 
-          // A loop starts a new eligible play once the previous loop was counted.
           if (countedThisPlaybackCycle) {
             countedThisPlaybackCycle = false;
             playbackSeconds = 0;
           }
         } else if (currentTime <= 0.75 && lastCurrentTime > 2) {
-          // A viewer manually restarted the video.
           countedThisPlaybackCycle = false;
           playbackSeconds = 0;
         }
@@ -132,13 +115,10 @@ export default function TrackedPostVideo({
       }
 
       lastCurrentTime = currentTime;
-
       if (video.paused || video.ended) return;
 
       // Ignore large jumps caused by seeking; count only observed playback progress.
-      if (elapsed > 0 && elapsed <= 2.5) {
-        playbackSeconds += elapsed;
-      }
+      if (elapsed > 0 && elapsed <= 2.5) playbackSeconds += elapsed;
 
       if (playbackSeconds >= 3 && !countedThisPlaybackCycle && !recording) {
         void recordQualifyingPlay();
