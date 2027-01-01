@@ -49,98 +49,108 @@ export default function TrackedPostVideo({
 
     if (!video || !trackPlayback || !userId || userId === ownerId) return;
 
-    let timer: number | undefined;
-    let countedThisPlayback = false;
+    let playbackSeconds = 0;
+    let countedThisPlaybackCycle = false;
+    let recording = false;
     let lastCurrentTime = video.currentTime;
 
-    const clearTimer = () => {
-      if (timer !== undefined) {
-        window.clearTimeout(timer);
-        timer = undefined;
+    const recordQualifyingPlay = async () => {
+      if (countedThisPlaybackCycle || recording) return;
+
+      countedThisPlaybackCycle = true;
+      recording = true;
+
+      const { error: eventError } = await supabase
+        .from("post_view_events")
+        .insert({
+          post_id: postId,
+          media_id: mediaId,
+          viewer_id: userId,
+          play_id: crypto.randomUUID(),
+          event_type: "play",
+        });
+
+      if (eventError) {
+        if (eventError.code !== "23505") {
+          console.error("Video view event recording error:", eventError);
+        }
+        countedThisPlaybackCycle = false;
+        recording = false;
+        return;
       }
-    };
 
-    const schedulePlaybackCheck = () => {
-      if (countedThisPlayback || timer !== undefined || video.paused || video.ended) return;
-
-      const startingTime = video.currentTime;
-      timer = window.setTimeout(async () => {
-        timer = undefined;
-
-        if (video.paused || video.ended) return;
-
-        if (video.currentTime - startingTime < 2.75) {
-          schedulePlaybackCheck();
-          return;
-        }
-
-        countedThisPlayback = true;
-        const playId = crypto.randomUUID();
-
-        const { error: eventError } = await supabase
-          .from("post_view_events")
-          .insert({
-            post_id: postId,
-            media_id: mediaId,
-            viewer_id: userId,
-            play_id: playId,
-            event_type: "play",
-          });
-
-        if (eventError) {
-          if (eventError.code !== "23505") {
-            console.error("Video view event recording error:", eventError);
-            countedThisPlayback = false;
-          }
-          return;
-        }
-
-        const { error: uniqueViewError } = await supabase
-          .from("post_views")
-          .upsert(
-            { post_id: postId, viewer_id: userId },
-            { onConflict: "post_id,viewer_id", ignoreDuplicates: true }
-          );
-
-        if (uniqueViewError) {
-          console.error("Unique post viewer recording error:", uniqueViewError);
-        }
-
-        window.dispatchEvent(
-          new CustomEvent("bharatgram:post-view-counted", {
-            detail: { postId },
-          })
+      const { error: uniqueViewError } = await supabase
+        .from("post_views")
+        .upsert(
+          { post_id: postId, viewer_id: userId },
+          { onConflict: "post_id,viewer_id", ignoreDuplicates: true }
         );
-      }, 3000);
+
+      if (uniqueViewError) {
+        console.error("Unique post viewer recording error:", uniqueViewError);
+      }
+
+      window.dispatchEvent(
+        new CustomEvent("bharatgram:post-view-counted", {
+          detail: { postId },
+        })
+      );
+
+      recording = false;
     };
 
-    const handlePlay = () => schedulePlaybackCheck();
-    const handlePause = () => clearTimer();
-    const handleEnded = () => {
-      clearTimer();
-      countedThisPlayback = false;
-      lastCurrentTime = 0;
-    };
-    const handleTimeUpdate = () => {
-      if (video.currentTime + 0.5 < lastCurrentTime) {
-        countedThisPlayback = false;
-        clearTimer();
-        schedulePlaybackCheck();
-      }
+    const handlePlay = () => {
       lastCurrentTime = video.currentTime;
     };
 
+    const handleEnded = () => {
+      playbackSeconds = 0;
+      countedThisPlaybackCycle = false;
+      lastCurrentTime = 0;
+    };
+
+    const handleTimeUpdate = () => {
+      const currentTime = video.currentTime;
+      let elapsed = 0;
+
+      if (currentTime < lastCurrentTime - 0.25) {
+        if (video.loop && Number.isFinite(video.duration) && video.duration > 0) {
+          elapsed = video.duration - lastCurrentTime + currentTime;
+
+          // A loop starts a new eligible play once the previous loop was counted.
+          if (countedThisPlaybackCycle) {
+            countedThisPlaybackCycle = false;
+            playbackSeconds = 0;
+          }
+        } else if (currentTime <= 0.75 && lastCurrentTime > 2) {
+          // A viewer manually restarted the video.
+          countedThisPlaybackCycle = false;
+          playbackSeconds = 0;
+        }
+      } else {
+        elapsed = currentTime - lastCurrentTime;
+      }
+
+      lastCurrentTime = currentTime;
+
+      if (video.paused || video.ended) return;
+
+      // Ignore large jumps caused by seeking; count only observed playback progress.
+      if (elapsed > 0 && elapsed <= 2.5) {
+        playbackSeconds += elapsed;
+      }
+
+      if (playbackSeconds >= 3 && !countedThisPlaybackCycle && !recording) {
+        void recordQualifyingPlay();
+      }
+    };
+
     video.addEventListener("play", handlePlay);
-    video.addEventListener("pause", handlePause);
     video.addEventListener("ended", handleEnded);
     video.addEventListener("timeupdate", handleTimeUpdate);
 
-    if (!video.paused) schedulePlaybackCheck();
-
     return () => {
-      clearTimer();
       video.removeEventListener("play", handlePlay);
-      video.removeEventListener("pause", handlePause);
       video.removeEventListener("ended", handleEnded);
       video.removeEventListener("timeupdate", handleTimeUpdate);
     };
