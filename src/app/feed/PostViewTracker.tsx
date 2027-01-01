@@ -98,18 +98,16 @@ export default function PostViewTracker({
             if (recorded) return;
             recorded = true;
 
-            const { error } = await supabase
-              .from("post_views")
-              .insert({
-                post_id: postId,
-                viewer_id: userId,
-              });
+            const { data, error } = await supabase.rpc(
+              "record_post_impression",
+              { p_post_id: postId }
+            );
 
-            if (!error) {
-              setViewCount((current) => (current ?? 0) + 1);
-            } else if (error.code !== "23505") {
+            if (error) {
               recorded = false;
-              console.error("Post view recording error:", error);
+              console.error("Post impression recording error:", error);
+            } else if (data === true) {
+              setViewCount((current) => (current ?? 0) + 1);
             }
           }, 1000);
         } else if (dwellTimer !== undefined) {
