@@ -79,6 +79,18 @@ begin
     return false;
   end if;
 
+  -- Server-side rate limit: a viewer cannot record more than one play
+  -- for the same post within 2.5 seconds, even by calling the RPC directly.
+  if exists (
+    select 1
+    from public.post_view_events pve
+    where pve.post_id = p_post_id
+      and pve.viewer_id = v_viewer_id
+      and pve.created_at > now() - interval '2.5 seconds'
+  ) then
+    return false;
+  end if;
+
   insert into public.post_view_events (
     post_id, media_id, viewer_id, play_id, event_type
   )
