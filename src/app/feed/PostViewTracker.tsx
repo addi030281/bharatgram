@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useRef, useState } from "react";
@@ -52,12 +51,36 @@ export default function PostViewTracker({
   }, [postId]);
 
   useEffect(() => {
-    if (!userId || !postId || userId === ownerId) return;
+    const handlePlaybackView = (event: Event) => {
+      const customEvent = event as CustomEvent<{ postId: string }>;
+      if (customEvent.detail?.postId === postId) {
+        setViewCount((current) => (current ?? 0) + 1);
+      }
+    };
+
+    window.addEventListener("bharatgram:post-view-counted", handlePlaybackView);
+    return () => {
+      window.removeEventListener("bharatgram:post-view-counted", handlePlaybackView);
+    };
+  }, [postId]);
+
+  useEffect(() => {
+    // Video and Reel counts are recorded by TrackedPostVideo after qualifying playback.
+    if (
+      !userId ||
+      !postId ||
+      userId === ownerId ||
+      postType === "video" ||
+      postType === "reel"
+    ) {
+      return;
+    }
 
     const marker = markerRef.current;
     const article = marker?.closest("article");
+    const target = article?.querySelector("[data-post-view-target]") || article;
 
-    if (!article) return;
+    if (!target) return;
 
     let dwellTimer: number | undefined;
     let recorded = false;
@@ -65,50 +88,43 @@ export default function PostViewTracker({
     const observer = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
-
         if (!entry) return;
 
-        if (entry.intersectionRatio >= 0.6) {
+        if (entry.intersectionRatio >= 0.5) {
           if (dwellTimer !== undefined || recorded) return;
 
           dwellTimer = window.setTimeout(async () => {
             dwellTimer = undefined;
-
             if (recorded) return;
             recorded = true;
 
-            const { error } = await supabase
-              .from("post_views")
-              .insert({
-                post_id: postId,
-                viewer_id: userId,
-              });
+            const { data, error } = await supabase.rpc(
+              "record_post_impression",
+              { p_post_id: postId }
+            );
 
-            if (!error) {
-              setViewCount((current) => (current ?? 0) + 1);
-            } else if (error.code !== "23505") {
+            if (error) {
               recorded = false;
-              console.error("Post view recording error:", error);
+              console.error("Post impression recording error:", error);
+            } else if (data === true) {
+              setViewCount((current) => (current ?? 0) + 1);
             }
-          }, 1500);
+          }, 1000);
         } else if (dwellTimer !== undefined) {
           window.clearTimeout(dwellTimer);
           dwellTimer = undefined;
         }
       },
-      { threshold: [0, 0.6, 1] }
+      { threshold: [0, 0.5, 1] }
     );
 
-    observer.observe(article);
+    observer.observe(target);
 
     return () => {
       observer.disconnect();
-
-      if (dwellTimer !== undefined) {
-        window.clearTimeout(dwellTimer);
-      }
+      if (dwellTimer !== undefined) window.clearTimeout(dwellTimer);
     };
-  }, [postId, userId, ownerId]);
+  }, [postId, postType, userId, ownerId]);
 
   return (
     <span

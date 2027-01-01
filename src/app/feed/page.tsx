@@ -16,6 +16,7 @@ import StoryInteractions from "./StoryInteractions";
 import StoryViewersPanel from "./StoryViewersPanel";
 import PostComposer from "./PostComposer";
 import PostViewTracker from "./PostViewTracker";
+import TrackedPostVideo from "./TrackedPostVideo";
 
 type PostMedia = {
   id: string;
@@ -1953,7 +1954,7 @@ export default function FeedPage() {
                 </div>
 
                 {post.media.length > 0 && (
-                  <div className="relative">
+                  <div className="relative" data-post-view-target="true">
                     <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto bg-black/5">
                       {post.media.map((media) => (
                         <div
@@ -1962,7 +1963,12 @@ export default function FeedPage() {
                           style={{ aspectRatio: post.editorSettings.ratio === "square" ? "1 / 1" : post.editorSettings.ratio === "portrait" ? "4 / 5" : post.editorSettings.ratio === "landscape" ? "1.91 / 1" : undefined, maxHeight: "680px" }}
                         >
                           {media.media_type === "video" ? (
-                            <video
+                            <TrackedPostVideo
+                              postId={post.id}
+                              mediaId={media.id}
+                              userId={userId}
+                              ownerId={post.user_id}
+                              trackPlayback={post.post_type === "video" || post.post_type === "reel"}
                               src={media.url}
                               muted
                               loop
@@ -1977,7 +1983,7 @@ export default function FeedPage() {
                               }}
                               className="max-h-[680px] w-full cursor-pointer bg-black object-contain"
                               style={{ filter: post.editorSettings.filter === "mono" ? "grayscale(1)" : post.editorSettings.filter === "warm" ? "sepia(.22) saturate(1.2)" : post.editorSettings.filter === "vivid" ? "saturate(1.65) contrast(1.08)" : "none", objectFit: post.editorSettings.fitMode === "cover" ? "cover" : "contain" }}
-                              aria-label="Open video in full screen"
+                              ariaLabel="Open video in full screen"
                             />
                           ) : (
                             <img
@@ -2009,7 +2015,10 @@ export default function FeedPage() {
                 )}
 
                 {post.content && (
-                  <p className="whitespace-pre-wrap break-words px-4 pb-5 text-sm leading-6 text-slate-800">
+                  <p
+                    data-post-view-target={post.media.length === 0 ? "true" : undefined}
+                    className="whitespace-pre-wrap break-words px-4 pb-5 text-sm leading-6 text-slate-800"
+                  >
                     {post.content}
                   </p>
                 )}
@@ -2543,8 +2552,13 @@ export default function FeedPage() {
             }}
           >
             <div className="relative flex h-full w-full items-center justify-center">
-              <video
+              <TrackedPostVideo
                 key={activeMedia.id}
+                postId={activePost.id}
+                mediaId={activeMedia.id}
+                userId={userId}
+                ownerId={activePost.user_id}
+                trackPlayback={activePost.post_type === "video" || activePost.post_type === "reel"}
                 src={activeMedia.url}
                 controls
                 autoPlay
