@@ -1954,7 +1954,7 @@ export default function FeedPage() {
                 </div>
 
                 {post.media.length > 0 && (
-                  <div className="relative" data-post-view-target>
+                  <div className="relative" data-post-view-target="true">
                     <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto bg-black/5">
                       {post.media.map((media) => (
                         <div
@@ -2016,7 +2016,7 @@ export default function FeedPage() {
 
                 {post.content && (
                   <p
-                    data-post-view-target={post.media.length === 0 ? true : undefined}
+                    data-post-view-target={post.media.length === 0 ? "true" : undefined}
                     className="whitespace-pre-wrap break-words px-4 pb-5 text-sm leading-6 text-slate-800"
                   >
                     {post.content}
