@@ -86,8 +86,7 @@ export default function LoginPage() {
 
       // Official BharatGram account does not need to follow itself.
       if (currentUser.id === OFFICIAL_ACCOUNT_ID) {
-        router.replace("/feed");
-        router.refresh();
+        window.location.assign("/feed");
         return;
       }
 
@@ -140,13 +139,8 @@ export default function LoginPage() {
 
       setMessage("Login successful! Opening BharatGram...");
 
-      if (completion) {
-        router.replace("/feed");
-      } else {
-        router.replace("/follow-official");
-      }
-
-      router.refresh();
+      const destination = completion ? "/feed" : "/follow-official";
+      window.location.assign(destination);
     } catch (error) {
       console.error("Login error:", error);
       setError("Something went wrong. Please try again.");
