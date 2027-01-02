@@ -369,7 +369,7 @@ export default function FeedPage() {
   // Keep feed, full-screen and Story playback mutually exclusive.
   const pauseOtherVideos = (activeVideo: HTMLVideoElement) => {
     document.querySelectorAll("video").forEach((video) => {
-      if (video !== activeVideo && !video.paused) {
+      if (video !== activeVideo && !video.hasAttribute("data-bharatgram-preload") && !video.paused) {
         video.pause();
       }
     });
@@ -2631,10 +2631,28 @@ export default function FeedPage() {
 
               {(() => {
                 const queueIndex = fullscreenVideoQueue.findIndex((item) => item.postId === fullscreenVideo.postId && item.mediaId === fullscreenVideo.mediaId);
-                const nextItem = queueIndex >= 0 ? fullscreenVideoQueue[queueIndex + 1] : null;
-                const nextPost = nextItem ? posts.find((item) => item.id === nextItem.postId) : null;
-                const nextMedia = nextItem ? nextPost?.media.find((item) => item.id === nextItem.mediaId) : null;
-                return nextMedia ? <video key={nextMedia.id} src={nextMedia.url} preload="auto" muted playsInline aria-hidden="true" tabIndex={-1} className="pointer-events-none absolute h-px w-px opacity-0" /> : null;
+                const adjacentItems = [
+                  queueIndex > 0 ? fullscreenVideoQueue[queueIndex - 1] : null,
+                  queueIndex >= 0 ? fullscreenVideoQueue[queueIndex + 1] : null,
+                ].filter((item): item is { postId: string; mediaId: string } => Boolean(item));
+                return adjacentItems.map((item) => {
+                  const adjacentPost = posts.find((post) => post.id === item.postId);
+                  const adjacentMedia = adjacentPost?.media.find((media) => media.id === item.mediaId);
+                  return adjacentMedia ? (
+                    <video
+                      key={adjacentMedia.id}
+                      data-bharatgram-preload="true"
+                      src={adjacentMedia.url}
+                      poster={adjacentMedia.posterUrl || undefined}
+                      preload="auto"
+                      muted
+                      playsInline
+                      aria-hidden="true"
+                      tabIndex={-1}
+                      className="pointer-events-none absolute h-px w-px opacity-0"
+                    />
+                  ) : null;
+                });
               })()}
 
               {activePost.user_id === userId && (
