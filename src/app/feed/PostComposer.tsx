@@ -21,6 +21,54 @@ const MAX_ITEMS = 10;
 const PHOTOS = ["image/jpeg", "image/png", "image/webp"];
 const VIDEOS = ["video/mp4", "video/quicktime", "video/webm"];
 
+async function createVideoPoster(file: File): Promise<Blob | null> {
+  return new Promise((resolve) => {
+    const video = document.createElement("video");
+    const objectUrl = URL.createObjectURL(file);
+    let settled = false;
+    let timeout = 0;
+    const finish = (blob: Blob | null) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      video.onloadedmetadata = null;
+      video.onloadeddata = null;
+      video.onseeked = null;
+      video.onerror = null;
+      video.removeAttribute("src");
+      video.load();
+      URL.revokeObjectURL(objectUrl);
+      resolve(blob);
+    };
+    const capture = () => {
+      if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth || !video.videoHeight) return finish(null);
+      const canvas = document.createElement("canvas");
+      const scale = Math.min(1, 640 / video.videoWidth);
+      canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+      canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+      const context = canvas.getContext("2d");
+      if (!context) return finish(null);
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob((blob) => finish(blob), "image/jpeg", 0.78);
+    };
+    timeout = window.setTimeout(() => finish(null), 7000);
+    video.preload = "auto";
+    video.muted = true;
+    video.playsInline = true;
+    video.onloadedmetadata = () => {
+      const targetTime = Number.isFinite(video.duration) && video.duration > 0 ? Math.min(0.25, video.duration * 0.05) : 0;
+      if (targetTime > 0) {
+        try { video.currentTime = targetTime; } catch { capture(); }
+      } else capture();
+    };
+    video.onloadeddata = () => { if (video.currentTime === 0) capture(); };
+    video.onseeked = capture;
+    video.onerror = () => finish(null);
+    video.src = objectUrl;
+    video.load();
+  });
+}
+
 export default function PostComposer({ userId, onClose, onPublished, onSelectStory, onUnavailableMode }: PostComposerProps) {
   const [activeTab, setActiveTab] = useState<CreateTab>("post");
   const [multiSelect, setMultiSelect] = useState(false);
@@ -296,6 +344,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
     setPublishing(true);
     setMessage("");
     const uploaded: string[] = [];
+    const mediaPaths: string[] = [];
     let audioPath: string | null = null;
     let overlayPath: string | null = null;
     let postId = "";
@@ -308,6 +357,16 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
         const { error } = await supabase.storage.from("posts").upload(path, item.file, { contentType: item.file.type, upsert: false });
         if (error) throw error;
         uploaded.push(path);
+        mediaPaths.push(path);
+        if (item.file.type.startsWith("video/")) {
+          const posterBlob = await createVideoPoster(item.file);
+          if (posterBlob) {
+            const posterPath = path + ".poster.jpg";
+            const { error: posterError } = await supabase.storage.from("posts").upload(posterPath, posterBlob, { contentType: "image/jpeg", upsert: false });
+            if (posterError) console.warn("Video thumbnail upload skipped:", posterError);
+            else uploaded.push(posterPath);
+          }
+        }
       }
       if (audioFile) {
         audioPath = userId + "/" + folder + "/audio-" + audioFile.name.replace(/[^\\w.-]+/g, "_");
@@ -335,7 +394,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
       const mediaRows = media.map((item, index) => ({
         post_id: postId,
         media_type: item.file.type.startsWith("video/") ? "video" : "photo",
-        storage_path: uploaded[index],
+        storage_path: mediaPaths[index],
         position: index,
       }));
       const { error: mediaError } = await supabase.from("post_media").insert(mediaRows);

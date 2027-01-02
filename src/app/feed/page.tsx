@@ -23,6 +23,7 @@ type PostMedia = {
   id: string;
   media_type: "photo" | "video";
   url: string;
+  posterUrl: string | null;
   position: number;
 };
 
@@ -368,7 +369,7 @@ export default function FeedPage() {
   // Keep feed, full-screen and Story playback mutually exclusive.
   const pauseOtherVideos = (activeVideo: HTMLVideoElement) => {
     document.querySelectorAll("video").forEach((video) => {
-      if (video !== activeVideo && !video.paused) {
+      if (video !== activeVideo && !video.hasAttribute("data-bharatgram-preload") && !video.paused) {
         video.pause();
       }
     });
@@ -525,21 +526,23 @@ export default function FeedPage() {
 
     const signedMediaRows = await Promise.all(
       (mediaRows || []).map(async (media) => {
-        const { data, error } = await supabase.storage
-          .from("posts")
-          .createSignedUrl(media.storage_path, 60 * 60);
-
+        const [{ data, error }, posterResult] = await Promise.all([
+          supabase.storage.from("posts").createSignedUrl(media.storage_path, 60 * 60),
+          media.media_type === "video"
+            ? supabase.storage.from("posts").createSignedUrl(media.storage_path + ".poster.jpg", 60 * 60)
+            : Promise.resolve({ data: null, error: null }),
+        ]);
         if (error) {
           console.error("Post signed URL error:", error);
           return null;
         }
-
         return {
           id: media.id,
           post_id: media.post_id,
           media_type: media.media_type as "photo" | "video",
           position: media.position,
           url: data.signedUrl,
+          posterUrl: posterResult.data?.signedUrl || null,
         };
       })
     );
@@ -556,6 +559,7 @@ export default function FeedPage() {
         media_type: media.media_type,
         position: media.position,
         url: media.url,
+        posterUrl: media.posterUrl,
       });
 
       mediaByPost.set(media.post_id, current);
@@ -2024,11 +2028,12 @@ export default function FeedPage() {
                               ownerId={post.user_id}
                               trackPlayback={post.post_type === "video" || post.post_type === "reel"}
                               src={media.url}
+                              poster={media.posterUrl || undefined}
                               muted
                               loop
-                              autoPlay
+                              viewportAutoplay
                               playsInline
-                              preload="metadata"
+                              preload="none"
                               onPlay={(event) => pauseOtherVideos(event.currentTarget)}
                               onClick={(event) => {
                                 pauseOtherVideos(event.currentTarget);
@@ -2615,12 +2620,40 @@ export default function FeedPage() {
                 ownerId={activePost.user_id}
                 trackPlayback={activePost.post_type === "video" || activePost.post_type === "reel"}
                 src={activeMedia.url}
+                poster={activeMedia.posterUrl || undefined}
                 controls
                 autoPlay
                 playsInline
+                preload="auto"
                 onPlay={(event) => pauseOtherVideos(event.currentTarget)}
                 className="h-full w-full object-contain"
               />
+
+              {(() => {
+                const queueIndex = fullscreenVideoQueue.findIndex((item) => item.postId === fullscreenVideo.postId && item.mediaId === fullscreenVideo.mediaId);
+                const adjacentItems = [
+                  queueIndex > 0 ? fullscreenVideoQueue[queueIndex - 1] : null,
+                  queueIndex >= 0 ? fullscreenVideoQueue[queueIndex + 1] : null,
+                ].filter((item): item is { postId: string; mediaId: string } => Boolean(item));
+                return adjacentItems.map((item) => {
+                  const adjacentPost = posts.find((post) => post.id === item.postId);
+                  const adjacentMedia = adjacentPost?.media.find((media) => media.id === item.mediaId);
+                  return adjacentMedia ? (
+                    <video
+                      key={adjacentMedia.id}
+                      data-bharatgram-preload="true"
+                      src={adjacentMedia.url}
+                      poster={adjacentMedia.posterUrl || undefined}
+                      preload="auto"
+                      muted
+                      playsInline
+                      aria-hidden="true"
+                      tabIndex={-1}
+                      className="pointer-events-none absolute h-px w-px opacity-0"
+                    />
+                  ) : null;
+                });
+              })()}
 
               {activePost.user_id === userId && (
                 <div className="absolute right-4 top-4 z-40">
