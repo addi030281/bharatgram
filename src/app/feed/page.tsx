@@ -447,6 +447,31 @@ export default function FeedPage() {
     window.setTimeout(() => setNotice(""), 3500);
   }, []);
 
+  async function shareBharatGram() {
+    setFeedMenuOpen(false);
+    const shareUrl = window.location.origin;
+    const shareData = {
+      title: "BharatGram",
+      text: "Join me on BharatGram — Create, Share, Connect, Earn.",
+      url: shareUrl,
+    };
+
+    try {
+      if (typeof navigator.share === "function") {
+        await navigator.share(shareData);
+      } else if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+        showNotice("BharatGram link copied. Share it with your friends!");
+      } else {
+        showNotice("Sharing is not available in this browser.");
+      }
+    } catch (error) {
+      if (error instanceof Error && error.name !== "AbortError") {
+        showNotice("Could not share BharatGram. Please try again.");
+      }
+    }
+  }
+
   const refreshFeed = useCallback(async (currentUserId: string) => {
     const { data: postRows, error: postError } = await supabase
       .from("posts")
@@ -1718,6 +1743,14 @@ export default function FeedPage() {
                     className={`block w-full px-4 py-3 text-left text-sm ${feedTab === "favorites" ? "font-bold text-green-700" : "text-slate-700 hover:bg-slate-50"}`}
                   >
                     Favorites
+                  </button>
+                  <div className="my-1 border-t border-slate-100" />
+                  <button
+                    type="button"
+                    onClick={shareBharatGram}
+                    className="block w-full px-4 py-3 text-left text-sm font-semibold text-green-700 hover:bg-green-50"
+                  >
+                    Share BharatGram
                   </button>
                 </div>
               )}
