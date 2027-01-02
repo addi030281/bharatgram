@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import PostOwnerActions from "../feed/PostOwnerActions";
 
 export type ViewerMedia = {
   id: string;
@@ -11,6 +12,7 @@ export type ViewerMedia = {
 
 export type ViewerPost = {
   id: string;
+  user_id: string;
   post_type: string;
   content: string | null;
   created_at: string;
@@ -24,6 +26,9 @@ type Props = {
   onNext?: () => void;
   hasPrevious?: boolean;
   hasNext?: boolean;
+  currentUserId: string;
+  onPostUpdated: (postId: string, content: string | null) => void;
+  onPostDeleted: (postId: string) => void | Promise<void>;
 };
 
 export default function ProfilePostViewer({
@@ -33,6 +38,9 @@ export default function ProfilePostViewer({
   onNext,
   hasPrevious = false,
   hasNext = false,
+  currentUserId,
+  onPostUpdated,
+  onPostDeleted,
 }: Props) {
   const [mediaIndex, setMediaIndex] = useState(0);
 
@@ -188,11 +196,24 @@ export default function ProfilePostViewer({
         </div>
 
         <aside className="flex w-full shrink-0 flex-col bg-white md:w-[350px]">
-          <div className="border-b border-slate-100 p-5">
-            <div className="font-bold text-slate-900">BharatGram</div>
-            <div className="mt-1 text-xs text-slate-500">
-              Create • Share • Connect • Earn
+          <div className="flex items-start justify-between gap-3 border-b border-slate-100 p-5">
+            <div className="min-w-0">
+              <div className="font-bold text-slate-900">BharatGram</div>
+              <div className="mt-1 text-xs text-slate-500">
+                Create • Share • Connect • Earn
+              </div>
             </div>
+            {post.user_id === currentUserId && (
+              <PostOwnerActions
+                postId={post.id}
+                userId={currentUserId}
+                ownerId={post.user_id}
+                postType={post.post_type}
+                content={post.content}
+                onUpdated={(content) => onPostUpdated(post.id, content)}
+                onDeleted={() => onPostDeleted(post.id)}
+              />
+            )}
           </div>
 
           <div className="flex-1 overflow-y-auto p-5">
