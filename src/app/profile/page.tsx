@@ -3,11 +3,13 @@
 
 import {
   useEffect,
+  useRef,
   useState,
   type ChangeEvent,
   type FormEvent,
 } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import ProfilePostViewer, {
   type ViewerPost,
@@ -58,7 +60,9 @@ const TABS = ["Posts", "Reels", "Saved"] as const;
 type ProfileTab = (typeof TABS)[number];
 
 export default function ProfilePage() {
+  const router = useRouter();
   const [profileHeaderMenuOpen, setProfileHeaderMenuOpen] = useState(false);
+  const profileHeaderMenuRef = useRef<HTMLDivElement>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -85,6 +89,29 @@ export default function ProfilePage() {
     bio: "",
     website: "",
   });
+
+  useEffect(() => {
+    if (!profileHeaderMenuOpen) return;
+
+    const closeOnOutsidePress = (event: PointerEvent) => {
+      if (
+        profileHeaderMenuRef.current &&
+        !profileHeaderMenuRef.current.contains(event.target as Node)
+      ) {
+        setProfileHeaderMenuOpen(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setProfileHeaderMenuOpen(false);
+    };
+
+    document.addEventListener("pointerdown", closeOnOutsidePress);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsidePress);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [profileHeaderMenuOpen]);
 
   async function loadStats(profileId: string) {
     setStatsLoading(true);
@@ -382,6 +409,16 @@ export default function ProfilePage() {
   function showMessage(text: string) {
     setMessage(text);
     window.setTimeout(() => setMessage(""), 3500);
+  }
+
+  async function handleProfileMenuSignOut() {
+    setProfileHeaderMenuOpen(false);
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      showMessage("Unable to log out. Please try again.");
+      return;
+    }
+    router.replace("/login");
   }
 
   function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {
@@ -722,15 +759,28 @@ export default function ProfilePage() {
           <div className="flex items-center justify-start">
             <Link href="/feed" aria-label="Create" className="flex h-9 w-9 items-center justify-center rounded-full text-3xl font-light text-slate-900">+</Link>
           </div>
-          <div className="relative flex items-center justify-center">
-            <button type="button" onClick={() => setProfileHeaderMenuOpen((open) => !open)} aria-expanded={profileHeaderMenuOpen} className="flex items-center gap-1 whitespace-nowrap text-xl font-black tracking-tight">
-              <span><span className="text-orange-600">Bharat</span><span className="text-green-700">Gram</span></span>
-              <span className="text-sm text-slate-700">⌄</span>
+          <div className="relative flex items-center justify-center gap-1" ref={profileHeaderMenuRef}>
+            <Link href="/feed" className="whitespace-nowrap text-xl font-black tracking-tight sm:text-2xl">
+              <span className="text-orange-600">Bharat</span>
+              <span className="text-green-700">Gram</span>
+            </Link>
+            <button
+              type="button"
+              onClick={() => setProfileHeaderMenuOpen((open) => !open)}
+              aria-expanded={profileHeaderMenuOpen}
+              aria-haspopup="menu"
+              aria-label="Open account menu"
+              className="ml-0.5 flex h-7 w-6 items-center justify-center rounded-full text-slate-800 hover:bg-slate-100"
+            >
+              <svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m5.5 7.5 4.5 4.5 4.5-4.5" /></svg>
             </button>
             {profileHeaderMenuOpen && (
-              <div className="absolute left-1/2 top-full z-50 mt-3 w-48 -translate-x-1/2 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
-                <Link href="/feed" onClick={() => setProfileHeaderMenuOpen(false)} className="block rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Feed</Link>
-                <Link href="/profile" onClick={() => setProfileHeaderMenuOpen(false)} className="block rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Profile</Link>
+              <div role="menu" className="absolute left-1/2 top-full z-50 mt-3 w-52 -translate-x-1/2 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+                <Link role="menuitem" href="/profile" onClick={() => setProfileHeaderMenuOpen(false)} className="block rounded-lg px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Profile</Link>
+                <Link role="menuitem" href="/signup" onClick={() => setProfileHeaderMenuOpen(false)} className="block rounded-lg px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Add New Account</Link>
+                <button role="menuitem" type="button" onClick={() => { setProfileHeaderMenuOpen(false); showMessage("Profile settings will be available here soon."); }} className="block w-full rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">Settings</button>
+                <div className="my-1 border-t border-slate-100" />
+                <button role="menuitem" type="button" onClick={() => void handleProfileMenuSignOut()} className="block w-full rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-red-600 hover:bg-red-50">Log Out</button>
               </div>
             )}
           </div>
