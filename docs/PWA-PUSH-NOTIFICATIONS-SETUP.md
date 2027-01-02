@@ -1,21 +1,30 @@
 # BharatGram PWA push notifications — deployment setup
 
-The application code supports push notifications for every row inserted into `public.notifications`. That includes the existing follow, like, comment/reply, comment-like, repost, mention, story reaction/reply and direct-message activity triggers.
+The application code supports push notifications for every row inserted into `public.notifications`. The existing activity triggers cover follows, post likes, comments/replies, comment likes, reposts, mentions, story reactions/replies and direct messages.
 
-## Required one-time secrets
+## One-time secure setup
 
-Do not commit these values or place them in client-side environment variables.
+The private VAPID key and webhook secret must never be committed to GitHub or placed in client-side environment variables.
 
-1. Generate a VAPID key pair with `npx web-push generate-vapid-keys`.
-2. Create three Supabase Vault secrets with these exact names:
-   - `bharatgram_vapid_public_key` — the generated public key.
-   - `bharatgram_vapid_private_key` — the generated private key.
-   - `bharatgram_push_webhook_secret` — a new long random secret (at least 32 random bytes).
-3. Deploy the Supabase Edge Function in `supabase/functions/bharatgram-push` with JWT verification disabled. The function validates the private webhook header against the Vault secret using the service-role client. Supabase supplies `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to the Edge Function runtime.
-4. Apply the migration `20270102160000_add_pwa_push_notifications.sql`.
-5. Test with two separate BharatGram accounts and two Android devices: enable notifications on the recipient device, send a direct message and test like, comment, follow, repost, mention and story activity. Verify alerts while BharatGram is backgrounded and closed.
+1. Generate a VAPID key pair in a trusted terminal:
+   ```bash
+   npx web-push generate-vapid-keys
+   ```
+2. Generate a separate webhook secret:
+   ```bash
+   openssl rand -hex 32
+   ```
+3. After applying the migration, open Supabase SQL Editor and create the three Vault secrets. Replace the placeholders locally; do not paste real secret values into GitHub:
+   ```sql
+   select vault.create_secret('<VAPID_PUBLIC_KEY>', 'bharatgram_vapid_public_key', 'BharatGram Web Push public VAPID key');
+   select vault.create_secret('<VAPID_PRIVATE_KEY>', 'bharatgram_vapid_private_key', 'BharatGram Web Push private VAPID key');
+   select vault.create_secret('<RANDOM_WEBHOOK_SECRET>', 'bharatgram_push_webhook_secret', 'Authenticates the database-to-push-function webhook');
+   ```
+4. Deploy `supabase/functions/bharatgram-push/index.ts` as the `bharatgram-push` Edge Function with JWT verification disabled. The function validates its private webhook header against the Vault secret using the service-role client. Supabase supplies `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to the Edge Function runtime.
+5. Apply migration `20270102160000_add_pwa_push_notifications.sql`.
+6. Test with two separate BharatGram accounts and two Android devices: enable notifications on the recipient device, then test direct messages, likes, comments, follows, reposts, mentions and story activity. Verify alerts while BharatGram is backgrounded and fully closed.
 
-The VAPID public key is returned to the browser by the Edge Function. The private key and webhook secret remain in Supabase Vault. The notification trigger only dispatches a notification ID; the Edge Function retrieves the corresponding notification and recipient subscriptions securely.
+The VAPID public key is returned to the browser by the Edge Function. The private key and webhook secret remain in Supabase Vault. The database trigger sends only a notification ID to the Edge Function; the function securely retrieves the notification and recipient subscriptions.
 
 ## Browser behaviour
 
