@@ -759,16 +759,20 @@ export default function ProfilePage() {
           <div className="flex items-center justify-start">
             <Link href="/feed" aria-label="Create" className="flex h-9 w-9 items-center justify-center rounded-full text-3xl font-light text-slate-900">+</Link>
           </div>
-          <div className="relative flex items-center justify-center" ref={profileHeaderMenuRef}>
+          <div className="relative flex items-center justify-center gap-1" ref={profileHeaderMenuRef}>
+            <Link href="/feed" className="whitespace-nowrap text-xl font-black tracking-tight sm:text-2xl">
+              <span className="text-orange-600">Bharat</span>
+              <span className="text-green-700">Gram</span>
+            </Link>
             <button
               type="button"
               onClick={() => setProfileHeaderMenuOpen((open) => !open)}
               aria-expanded={profileHeaderMenuOpen}
               aria-haspopup="menu"
-              className="flex items-center gap-1 whitespace-nowrap text-xl font-black tracking-tight sm:text-2xl"
+              aria-label="Open account menu"
+              className="ml-0.5 flex h-7 w-6 items-center justify-center rounded-full text-slate-800 hover:bg-slate-100"
             >
-              <span><span className="text-orange-600">Bharat</span><span className="text-green-700">Gram</span></span>
-              <span className="text-sm text-slate-700">⌄</span>
+              <svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m5.5 7.5 4.5 4.5 4.5-4.5" /></svg>
             </button>
             {profileHeaderMenuOpen && (
               <div role="menu" className="absolute left-1/2 top-full z-50 mt-3 w-52 -translate-x-1/2 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
