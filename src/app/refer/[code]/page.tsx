@@ -1,11 +1,12 @@
-"use client";
-
 import Link from "next/link";
-import { useParams } from "next/navigation";
 
-export default function ReferralLandingPage() {
-  const params = useParams<{ code: string }>();
-  const code = typeof params.code === "string" ? params.code.toUpperCase() : "";
+export default async function ReferralLandingPage({
+  params,
+}: {
+  params: Promise<{ code: string }>;
+}) {
+  const { code: rawCode } = await params;
+  const code = rawCode.toUpperCase();
   const signupHref = code ? `/signup?ref=${encodeURIComponent(code)}` : "/signup";
 
   return (
