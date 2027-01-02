@@ -1,10 +1,13 @@
 -- Create an in-app notification whenever a new direct message is sent.
--- The notification is addressed only to the other participant in the conversation.
-create or replace function public.notify_direct_message_recipient()
+-- Keep the SECURITY DEFINER trigger function in a non-exposed schema.
+create schema if not exists private authorization postgres;
+revoke all on schema private from public, anon, authenticated;
+
+create or replace function private.notify_direct_message_recipient()
 returns trigger
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = pg_catalog, public
 as $$
 declare
   recipient uuid;
@@ -49,10 +52,10 @@ begin
 end;
 $$;
 
-revoke all on function public.notify_direct_message_recipient() from public, anon, authenticated;
+revoke all on function private.notify_direct_message_recipient() from public, anon, authenticated;
 
 drop trigger if exists notify_direct_message_recipient on public.direct_messages;
 create trigger notify_direct_message_recipient
 after insert on public.direct_messages
 for each row
-execute function public.notify_direct_message_recipient();
+execute function private.notify_direct_message_recipient();
