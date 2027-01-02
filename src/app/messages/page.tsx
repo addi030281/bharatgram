@@ -136,6 +136,7 @@ export default function MessagesPage() {
     let active = true;
     const term = peopleQuery.trim();
     setSearchingPeople(true);
+    setPeople([]);
     setPeopleSearchError("");
     const timer = window.setTimeout(async () => {
       const { data, error: searchError } = await supabase.rpc("search_direct_message_people", { p_query: term });
