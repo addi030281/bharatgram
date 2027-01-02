@@ -1,5 +1,5 @@
 -- BharatGram PWA Web Push subscriptions and notification delivery.
-create extension if not exists pg_net;
+create schema if not exists extensions;\ncreate extension if not exists pg_net with schema extensions;
 
 -- VAPID and webhook secrets are provisioned separately; never commit private keys.
 
