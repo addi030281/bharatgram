@@ -546,7 +546,7 @@ function PublicProfileContent() {
       {selectedPostIndex !== null && posts[selectedPostIndex] && (
         <PublicProfilePostViewer
           post={posts[selectedPostIndex] as ViewerPost}
-          profile={{ full_name: profile.full_name, username: profile.username, avatar_url: profile.avatar_url }}
+          profile={{ full_name: profile.full_name || "BharatGram user", username: profile.username || "member", avatar_url: profile.avatar_url || "" }}
           currentUserId={userId === profile.id ? "" : userId || ""}
           onClose={() => setSelectedPostIndex(null)}
           onPrevious={() => setSelectedPostIndex((index) => index === null ? null : Math.max(0, index - 1))}
