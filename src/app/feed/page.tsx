@@ -15,6 +15,7 @@ import { useRouter } from "next/navigation";
 import StoryInteractions from "./StoryInteractions";
 import StoryViewersPanel from "./StoryViewersPanel";
 import PostComposer from "./PostComposer";
+import PostOwnerActions from "./PostOwnerActions";
 import PostViewTracker from "./PostViewTracker";
 import TrackedPostVideo from "./TrackedPostVideo";
 
@@ -1942,15 +1943,21 @@ export default function FeedPage() {
                     </div>
                   </div>
 
-                  <button
-                    onClick={() =>
-                      showNotice("More post options are coming soon.")
-                    }
-                    className="rounded-full px-3 py-2 text-xl text-slate-600 hover:bg-slate-100"
-                    aria-label="More post options"
-                  >
-                    ⋯
-                  </button>
+                  {post.user_id === userId && (
+                    <PostOwnerActions
+                      postId={post.id}
+                      userId={userId}
+                      ownerId={post.user_id}
+                      postType={post.post_type}
+                      content={post.content}
+                      onUpdated={(content) => setPosts((current) => current.map((item) => item.id === post.id ? { ...item, content } : item))}
+                      onDeleted={async () => {
+                        if (fullscreenVideo?.postId === post.id) setFullscreenVideo(null);
+                        await refreshFeed(userId);
+                        showNotice("Your post has been deleted.");
+                      }}
+                    />
+                  )}
                 </div>
 
                 {post.media.length > 0 && (
@@ -2566,6 +2573,24 @@ export default function FeedPage() {
                 onPlay={(event) => pauseOtherVideos(event.currentTarget)}
                 className="h-full w-full object-contain"
               />
+
+              {activePost.user_id === userId && (
+                <div className="absolute right-4 top-4 z-40">
+                  <PostOwnerActions
+                    postId={activePost.id}
+                    userId={userId}
+                    ownerId={activePost.user_id}
+                    postType={activePost.post_type}
+                    content={activePost.content}
+                    onUpdated={(content) => setPosts((current) => current.map((item) => item.id === activePost.id ? { ...item, content } : item))}
+                    onDeleted={async () => {
+                      setFullscreenVideo(null);
+                      await refreshFeed(userId);
+                      showNotice("Your Reel has been deleted.");
+                    }}
+                  />
+                </div>
+              )}
 
               <div className="absolute bottom-6 left-4 z-20 max-w-[calc(100%-104px)] text-white drop-shadow-lg sm:bottom-8 sm:left-8 sm:max-w-md">
                 <div className="mb-2 flex items-center gap-2">
