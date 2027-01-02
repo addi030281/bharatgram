@@ -344,6 +344,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
     setPublishing(true);
     setMessage("");
     const uploaded: string[] = [];
+    const mediaPaths: string[] = [];
     let audioPath: string | null = null;
     let overlayPath: string | null = null;
     let postId = "";
@@ -356,6 +357,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
         const { error } = await supabase.storage.from("posts").upload(path, item.file, { contentType: item.file.type, upsert: false });
         if (error) throw error;
         uploaded.push(path);
+        mediaPaths.push(path);
         if (item.file.type.startsWith("video/")) {
           const posterBlob = await createVideoPoster(item.file);
           if (posterBlob) {
@@ -392,7 +394,7 @@ export default function PostComposer({ userId, onClose, onPublished, onSelectSto
       const mediaRows = media.map((item, index) => ({
         post_id: postId,
         media_type: item.file.type.startsWith("video/") ? "video" : "photo",
-        storage_path: uploaded[index],
+        storage_path: mediaPaths[index],
         position: index,
       }));
       const { error: mediaError } = await supabase.from("post_media").insert(mediaRows);
