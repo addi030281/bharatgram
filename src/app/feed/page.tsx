@@ -216,9 +216,33 @@ export default function FeedPage() {
   const trackedStoryImpressions = useRef(new Set<string>());
 
   const [userId, setUserId] = useState("");
+  const [referralCode, setReferralCode] = useState("");
   const [userName, setUserName] = useState("BharatGram Member");
   const [userUsername, setUserUsername] = useState("member");
   const [userAvatar, setUserAvatar] = useState("");
+
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+
+    const loadReferralCode = async () => {
+      const { data, error } = await supabase
+        .from("referral_codes")
+        .select("code")
+        .eq("user_id", userId)
+        .maybeSingle();
+
+      if (!active) return;
+      if (error) {
+        console.error("Referral code load error:", error);
+        return;
+      }
+      setReferralCode(data?.code || "");
+    };
+
+    void loadReferralCode();
+    return () => { active = false; };
+  }, [userId]);
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
   const [unreadMessageCount, setUnreadMessageCount] = useState(0);
 
@@ -446,6 +470,37 @@ export default function FeedPage() {
     setNotice(message);
     window.setTimeout(() => setNotice(""), 3500);
   }, []);
+
+  async function shareBharatGram() {
+    setFeedMenuOpen(false);
+
+    if (!referralCode) {
+      showNotice("Your referral link is being prepared. Please try again in a moment.");
+      return;
+    }
+
+    const referralUrl = `${window.location.origin}/refer/${referralCode}`;
+    const shareData = {
+      title: "Join me on BharatGram",
+      text: "Join BharatGram. Complete your profile and publish your first post!",
+      url: referralUrl,
+    };
+
+    try {
+      if (navigator.share) {
+        await navigator.share(shareData);
+      } else if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(referralUrl);
+        showNotice("Your BharatGram referral link has been copied.");
+      } else {
+        showNotice("Please open your Professional Dashboard to copy your referral link.");
+      }
+    } catch (error) {
+      if (error instanceof Error && error.name !== "AbortError") {
+        showNotice("Sharing is unavailable. Please copy your link from the Professional Dashboard.");
+      }
+    }
+  }
 
   const refreshFeed = useCallback(async (currentUserId: string) => {
     const { data: postRows, error: postError } = await supabase
@@ -1718,6 +1773,14 @@ export default function FeedPage() {
                     className={`block w-full px-4 py-3 text-left text-sm ${feedTab === "favorites" ? "font-bold text-green-700" : "text-slate-700 hover:bg-slate-50"}`}
                   >
                     Favorites
+                  </button>
+                  <div className="my-1 border-t border-slate-100" />
+                  <button
+                    type="button"
+                    onClick={shareBharatGram}
+                    className="block w-full px-4 py-3 text-left text-sm font-semibold text-green-700 hover:bg-green-50"
+                  >
+                    Share BharatGram
                   </button>
                 </div>
               )}
