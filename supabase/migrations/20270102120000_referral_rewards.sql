@@ -109,6 +109,8 @@ begin
 end;
 $$;
 
+revoke all on function public.refresh_referral_qualification(uuid) from public, anon, authenticated;
+
 create or replace function public.handle_referral_profile_created()
 returns trigger
 language plpgsql
