@@ -731,6 +731,7 @@ export default function ProfilePage() {
               <div className="absolute left-1/2 top-full z-50 mt-3 w-48 -translate-x-1/2 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
                 <Link href="/feed" onClick={() => setProfileHeaderMenuOpen(false)} className="block rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Feed</Link>
                 <Link href="/profile" onClick={() => setProfileHeaderMenuOpen(false)} className="block rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Profile</Link>
+                <Link href="/professional-dashboard" onClick={() => setProfileHeaderMenuOpen(false)} className="block rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Professional Dashboard</Link>
               </div>
             )}
           </div>
