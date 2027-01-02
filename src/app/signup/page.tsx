@@ -70,6 +70,11 @@ export default function SignupPage() {
         return;
       }
 
+      const referralCode = new URLSearchParams(window.location.search)
+        .get("ref")
+        ?.trim()
+        .toUpperCase();
+
       const { data, error: signupError } =
         await supabase.auth.signUp({
           email: email.trim(),
@@ -80,6 +85,7 @@ export default function SignupPage() {
               username: cleanUsername,
               mobile_number: mobile.trim(),
               date_of_birth: dateOfBirth || "",
+              ...(referralCode ? { referral_code: referralCode } : {}),
             },
           },
         });
