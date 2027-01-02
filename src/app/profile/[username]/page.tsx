@@ -552,7 +552,7 @@ function PublicProfileContent() {
   );
 }
 
-export default function PublicProfilePage {
+export default function PublicProfilePage() {
   return (
     <Suspense
       fallback={
