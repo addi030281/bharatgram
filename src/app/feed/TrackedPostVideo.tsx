@@ -10,6 +10,8 @@ type TrackedPostVideoProps = {
   ownerId: string;
   trackPlayback: boolean;
   src: string;
+  poster?: string;
+  viewportAutoplay?: boolean;
   controls?: boolean;
   autoPlay?: boolean;
   muted?: boolean;
@@ -30,6 +32,8 @@ export default function TrackedPostVideo({
   ownerId,
   trackPlayback,
   src,
+  poster,
+  viewportAutoplay = false,
   controls,
   autoPlay,
   muted,
@@ -136,12 +140,31 @@ export default function TrackedPostVideo({
     };
   }, [mediaId, ownerId, postId, trackPlayback, userId, src]);
 
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !viewportAutoplay) return;
+    const observer = new IntersectionObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      if (entry.isIntersecting && entry.intersectionRatio >= 0.55) {
+        video.preload = "auto";
+        void video.play().catch(() => undefined);
+      } else {
+        video.pause();
+        video.preload = entry.isIntersecting ? "metadata" : "none";
+      }
+    }, { threshold: [0, 0.55, 1], rootMargin: "400px 0px" });
+    observer.observe(video);
+    return () => observer.disconnect();
+  }, [src, viewportAutoplay]);
+
   return (
     <video
       ref={videoRef}
       src={src}
+      poster={poster}
       controls={controls}
-      autoPlay={autoPlay}
+      autoPlay={viewportAutoplay ? undefined : autoPlay}
       muted={muted}
       loop={loop}
       playsInline={playsInline}
