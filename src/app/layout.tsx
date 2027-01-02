@@ -1,6 +1,6 @@
-
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import NotificationBadgeSync from "@/components/NotificationBadgeSync";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -68,6 +68,7 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-screen flex flex-col">
+        <NotificationBadgeSync />
         {children}
       </body>
     </html>
