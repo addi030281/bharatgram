@@ -703,6 +703,7 @@ export default function ProfilePage() {
   const viewerPost: ViewerPost | null = selectedPost
     ? {
         id: selectedPost.id,
+        user_id: selectedPost.user_id,
         post_type: selectedPost.post_type,
         content: selectedPost.content,
         created_at: selectedPost.created_at,
@@ -1209,6 +1210,13 @@ export default function ProfilePage() {
           onNext={showNextPost}
           hasPrevious={selectedPostIndex > 0}
           hasNext={selectedPostIndex < posts.length - 1}
+          currentUserId={userId}
+          onPostUpdated={(postId, content) => setPosts((current) => current.map((item) => item.id === postId ? { ...item, content } : item))}
+          onPostDeleted={async () => {
+            setSelectedPostIndex(null);
+            await loadProfileContent(userId, activeTab, () => true);
+            await loadStats(userId);
+          }}
         />
       )}
     </main>
