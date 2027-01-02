@@ -55,6 +55,7 @@ export default function MessagesPage() {
   const [messagesLoading, setMessagesLoading] = useState(false);
   const [sending, setSending] = useState(false);
   const [searchingPeople, setSearchingPeople] = useState(false);
+  const [peopleSearchError, setPeopleSearchError] = useState("");
   const [newChatOpen, setNewChatOpen] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -130,17 +131,29 @@ export default function MessagesPage() {
     if (conversation) setSelectedPerson(conversation);
   }, [conversations, selectedId]);
 
-  async function searchPeople(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  useEffect(() => {
+    if (!newChatOpen) return;
+    let active = true;
     const term = peopleQuery.trim();
-    if (!term) { setPeople([]); return; }
-    setSearchingPeople(true); setError("");
-    const { data, error: searchError } = await supabase.rpc("search_direct_message_people", { p_query: term });
-    if (searchError) {
-      console.error("People search error:", searchError);
-      setError("People search is temporarily unavailable."); setPeople([]);
-    } else setPeople((data || []) as Person[]);
-    setSearchingPeople(false);
+    setSearchingPeople(true);
+    setPeopleSearchError("");
+    const timer = window.setTimeout(async () => {
+      const { data, error: searchError } = await supabase.rpc("search_direct_message_people", { p_query: term });
+      if (!active) return;
+      if (searchError) {
+        console.error("People search error:", searchError);
+        setPeople([]);
+        setPeopleSearchError("We couldn't search members right now. Please try again.");
+      } else {
+        setPeople((data || []) as Person[]);
+      }
+      setSearchingPeople(false);
+    }, term ? 250 : 0);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [newChatOpen, peopleQuery]);
+
+  function searchPeople(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
   }
 
   async function openConversation(person: Person) {
@@ -300,13 +313,13 @@ export default function MessagesPage() {
         </header>
         <form onSubmit={searchPeople} className="flex items-center gap-2 border-b border-slate-200 px-4 py-3">
           <label htmlFor="message-person-search" className="text-sm font-semibold">To:</label>
-          <input id="message-person-search" autoFocus value={peopleQuery} onChange={(event) => setPeopleQuery(event.target.value)} placeholder="Search people" className="min-w-0 flex-1 text-sm outline-none" />
-          <button type="submit" disabled={!peopleQuery.trim() || searchingPeople} className="text-sm font-bold text-green-800 disabled:opacity-40">{searchingPeople ? "…" : "Search"}</button>
+          <input id="message-person-search" autoFocus autoComplete="off" value={peopleQuery} onChange={(event) => setPeopleQuery(event.target.value)} placeholder="Search by name or username" className="min-w-0 flex-1 text-sm outline-none" />
+          <button type="submit" disabled={searchingPeople} className="text-sm font-bold text-green-800 disabled:opacity-40">{searchingPeople ? "Searching…" : "Search"}</button>
         </form>
         <div className="min-h-0 flex-1 overflow-y-auto p-2">
-          {!people.length ? <p className="px-4 py-10 text-center text-sm text-slate-500">{searchingPeople ? "Searching BharatGram…" : "Search by name or username to start a conversation."}</p> : people.map((person) => <button key={person.id} type="button" onClick={() => void openConversation(person)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-slate-50">
+          {peopleSearchError ? <p role="alert" className="px-4 py-8 text-center text-sm text-red-600">{peopleSearchError}</p> : searchingPeople && !people.length ? <p className="px-4 py-10 text-center text-sm text-slate-500">Searching BharatGram members…</p> : !people.length ? <p className="px-4 py-10 text-center text-sm text-slate-500">{peopleQuery.trim() ? "No members found. Check the spelling or try their username." : "No members to show yet. Try searching by name or username."}</p> : <>{!peopleQuery.trim() && <p className="px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wide text-slate-400">Suggested</p>}{people.map((person) => <button key={person.id} type="button" onClick={() => void openConversation(person)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-slate-50">
             <Avatar person={person} /><span className="min-w-0"><span className="block truncate text-sm font-semibold">{displayName(person)}</span><span className="mt-0.5 block truncate text-xs text-slate-500">@{person.username || "bharatgram-member"}</span></span>
-          </button>)}
+          </button>)}</>}
         </div>
       </section>
     </div>}
