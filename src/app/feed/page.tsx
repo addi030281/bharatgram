@@ -220,6 +220,7 @@ export default function FeedPage() {
   const [userUsername, setUserUsername] = useState("member");
   const [userAvatar, setUserAvatar] = useState("");
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
+  const [unreadMessageCount, setUnreadMessageCount] = useState(0);
 
   useEffect(() => {
     if (!userId) return;
@@ -236,6 +237,19 @@ export default function FeedPage() {
         return;
       }
       setUnreadNotificationCount(count || 0);
+
+      const { count: messageCount, error: messageCountError } = await supabase
+        .from("notifications")
+        .select("id", { count: "exact", head: true })
+        .eq("recipient_id", userId)
+        .eq("is_read", false)
+        .eq("type", "message");
+
+      if (messageCountError) {
+        console.error("Unread message count error:", messageCountError);
+        return;
+      }
+      setUnreadMessageCount(messageCount || 0);
     };
 
     void loadUnreadCount();
@@ -1750,7 +1764,7 @@ export default function FeedPage() {
                 ["⌂", "Home", "/feed"],
                 ["⌕", "Search", "#"],
                 ["▣", "Reels", "#"],
-                ["✉", "Messages", "#"],
+                ["✉", "Messages", "/messages"],
                 ["♡", "Notifications", "#"],
                 ["＋", "Create", "#"],
                 ["♙", "Profile", "/profile"],
@@ -1770,7 +1784,7 @@ export default function FeedPage() {
                 >
                   <span className="feed-sidebar-icon">{icon}</span>
                   <span className="feed-sidebar-label">{label}</span>
-                  {label === "Messages" && <span className="feed-sidebar-unread" aria-label="Unread messages" />}
+                  {label === "Messages" && unreadMessageCount > 0 && <span className="ml-auto rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold leading-none text-white" aria-label={`${unreadMessageCount} unread messages`}>{unreadMessageCount > 99 ? "99+" : unreadMessageCount}</span>}
                 </a>
               ))}
             </div>
@@ -2317,8 +2331,9 @@ export default function FeedPage() {
         }} className="flex h-full min-w-0 flex-1 items-center justify-center text-slate-800">
           <span className="text-[25px] leading-none">▣</span><span className="bharat-nav-label">Reels</span>
         </button>
-        <Link href="/messages" aria-label="Messages" className="flex h-full min-w-0 flex-1 items-center justify-center text-slate-800">
+        <Link href="/messages" aria-label={unreadMessageCount ? `Messages, ${unreadMessageCount} unread` : "Messages"} className="relative flex h-full min-w-0 flex-1 items-center justify-center text-slate-800">
           <span className="text-[25px] leading-none">✉</span><span className="bharat-nav-label">Messages</span>
+          {unreadMessageCount > 0 && <span className="absolute right-[calc(50%-17px)] top-1 flex h-4 min-w-4 items-center justify-center rounded-full border border-white bg-rose-600 px-1 text-[9px] font-bold leading-none text-white">{unreadMessageCount > 99 ? "99+" : unreadMessageCount}</span>}
         </Link>
         <Link href="/search" aria-label="Search" className="flex h-full min-w-0 flex-1 items-center justify-center text-slate-800">
           <span className="text-[27px] leading-none">⌕</span><span className="bharat-nav-label">Search</span>
