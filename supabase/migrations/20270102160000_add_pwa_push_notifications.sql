@@ -1,5 +1,6 @@
 -- BharatGram PWA Web Push subscriptions and notification delivery.
-create schema if not exists extensions;\ncreate extension if not exists pg_net with schema extensions;
+create schema if not exists extensions;
+create extension if not exists pg_net with schema extensions;
 
 -- VAPID and webhook secrets are provisioned separately; never commit private keys.
 
@@ -84,6 +85,7 @@ set search_path = public, vault, net, pg_temp
 as $$
 declare
   v_hook_secret text;
+  v_anon_key text;
 begin
   select decrypted_secret into v_hook_secret
   from vault.decrypted_secrets
@@ -91,7 +93,13 @@ begin
   order by created_at desc
   limit 1;
 
-  if v_hook_secret is null or v_hook_secret = '' then
+  select decrypted_secret into v_anon_key
+  from vault.decrypted_secrets
+  where name = 'bharatgram_supabase_publishable_key'
+  order by created_at desc
+  limit 1;
+
+  if v_hook_secret is null or v_hook_secret = '' or v_anon_key is null then
     return new;
   end if;
 
@@ -99,6 +107,7 @@ begin
     url := 'https://pjoptcsgvrdiuertcgvw.supabase.co/functions/v1/bharatgram-push',
     headers := jsonb_build_object(
       'Content-Type', 'application/json',
+      'apikey', v_anon_key,
       'x-bharatgram-hook-secret', v_hook_secret
     ),
     body := jsonb_build_object('notification_id', new.id)
