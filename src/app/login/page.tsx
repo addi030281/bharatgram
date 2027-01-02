@@ -4,6 +4,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { createClient } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 
 const OFFICIAL_ACCOUNT_ID =
@@ -90,9 +91,37 @@ export default function LoginPage() {
         return;
       }
 
-      // Check permanent onboarding completion.
+      // Use the access token returned by this exact sign-in for the
+      // onboarding lookup. This avoids a timing gap where the browser
+      // client's cookie-backed session has not yet been applied to a
+      // PostgREST request, which otherwise reaches RLS as anon.
+      const accessToken = data.session?.access_token;
+
+      if (!accessToken) {
+        setError("Your login session could not be established. Please try again.");
+        return;
+      }
+
+      const onboardingClient = createClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+        {
+          auth: {
+            persistSession: false,
+            autoRefreshToken: false,
+            detectSessionInUrl: false,
+          },
+          global: {
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+            },
+          },
+        }
+      );
+
+      // Check permanent onboarding completion with the authenticated user token.
       const { data: completion, error: completionError } =
-        await supabase
+        await onboardingClient
           .from("onboarding_completions")
           .select("user_id")
           .eq("user_id", currentUser.id)
