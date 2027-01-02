@@ -123,6 +123,7 @@ function PublicProfileContent() {
   const [posts, setPosts] = useState<PublicProfilePost[]>([]);
   const [postsLoading, setPostsLoading] = useState(false);
   const [postsError, setPostsError] = useState("");
+  const [postsReload, setPostsReload] = useState(0);
   const [selectedPostIndex, setSelectedPostIndex] = useState<number | null>(null);
 
   const isOwnProfile = Boolean(
@@ -271,7 +272,7 @@ function PublicProfileContent() {
     }
     void loadProfilePosts();
     return () => { active = false; };
-  }, [profile, activeTab]);
+  }, [profile, activeTab, postsReload]);
 
   async function handleFollowAction() {
     if (!profile || isOwnProfile || actionLoading) return;
@@ -507,7 +508,7 @@ function PublicProfileContent() {
           {postsLoading ? (
             <div className="flex min-h-64 flex-col items-center justify-center text-center"><div className="h-9 w-9 animate-spin rounded-full border-4 border-green-200 border-t-green-700" /><p className="mt-4 text-sm text-slate-500">Loading {activeTab.toLowerCase()}...</p></div>
           ) : postsError ? (
-            <div className="flex min-h-64 flex-col items-center justify-center px-5 text-center"><p className="text-sm text-red-700">{postsError}</p><button type="button" onClick={() => setActiveTab((tab) => tab)} className="mt-4 rounded-full bg-green-700 px-5 py-2.5 text-sm font-semibold text-white">Try Again</button></div>
+            <div className="flex min-h-64 flex-col items-center justify-center px-5 text-center"><p className="text-sm text-red-700">{postsError}</p><button type="button" onClick={() => setPostsReload((value) => value + 1)} className="mt-4 rounded-full bg-green-700 px-5 py-2.5 text-sm font-semibold text-white">Try Again</button></div>
           ) : posts.length === 0 ? (
             <div className="flex min-h-64 flex-col items-center justify-center px-5 py-12 text-center"><div className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-slate-800 text-3xl">{activeTab === "Posts" ? "▧" : "▶"}</div><h2 className="mt-5 text-xl font-bold text-slate-900">No {activeTab} Yet</h2><p className="mt-2 max-w-sm text-sm leading-6 text-slate-500">{activeTab === "Posts" ? "Photos, videos and posts shared by this user will appear here." : "Video creations shared by this user will appear here."}</p></div>
           ) : (
@@ -542,7 +543,7 @@ function PublicProfileContent() {
           onNext={() => setSelectedPostIndex((index) => index === null ? null : Math.min(posts.length - 1, index + 1))}
           hasPrevious={selectedPostIndex > 0}
           hasNext={selectedPostIndex < posts.length - 1}
-          currentUserId={userId || ""}
+          currentUserId={userId === profile.id ? "" : userId || ""}
           onPostUpdated={() => undefined}
           onPostDeleted={() => undefined}
         />
