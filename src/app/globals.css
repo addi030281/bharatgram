@@ -889,7 +889,7 @@ button {
 
 /* Desktop Instagram-style icon rail: labels appear only while hovering/focusing.
    Scoped to wide desktop so tablet and mobile layouts remain untouched. */
-@media (min-width: 1280px) {
+@media (min-width: 1150px) {
   .feed-redesign-grid {
     grid-template-columns: 72px minmax(0, 650px) minmax(240px, 290px) !important;
     margin-left: 72px !important;
@@ -1018,15 +1018,4 @@ button {
   }
   .feed-desktop-sidebar:hover .feed-sidebar-unread,
   .feed-desktop-sidebar:focus-within .feed-sidebar-unread { display: inline-block; }
-}
-
-
-/* Keep the expanding desktop sidebar from covering the feed. At laptop widths
-   below 1280px, use the tablet single-column layout instead. */
-@media (min-width: 1280px) {
-  .feed-redesign-grid:has(> aside:first-child.feed-desktop-sidebar:hover),
-  .feed-redesign-grid:has(> aside:first-child.feed-desktop-sidebar:focus-within) {
-    grid-template-columns: 0 minmax(0, 650px) minmax(240px, 290px) !important;
-    margin-left: 245px !important;
-  }
 }
