@@ -37,7 +37,7 @@ function timeAgo(value: string) {
 function notificationText(item: NotificationRow) {
   const preview = typeof item.data?.preview === "string" ? item.data.preview : "";
   switch (item.type) {
-    case "follow": return "started following you.";
+    case "message": return preview ? `sent you a message: “${preview}”` : "sent you a message.";\n    case "follow": return "started following you.";
     case "like": return "liked your post.";
     case "comment": return preview ? `commented: “${preview}”` : "commented on your post.";
     case "comment_reply": return preview ? `replied to your comment: “${preview}”` : "replied to your comment.";
@@ -174,6 +174,10 @@ export default function NotificationsPage() {
 
   async function openNotification(item: NotificationRow) {
     await markRead(item.id);
+    if (item.type === "message") {
+      router.push("/messages");
+      return;
+    }
     if (item.entity_type === "profile" && item.entity_id) {
       const actor = item.actor_id ? actors[item.actor_id] : undefined;
       router.push(actor?.username ? `/profile/${actor.username}` : "/profile");
