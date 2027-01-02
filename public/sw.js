@@ -18,7 +18,12 @@ self.addEventListener("push", (event) => {
     renotify: Boolean(payload.renotify),
   };
 
-  event.waitUntil(self.registration.showNotification(title, options));
+  event.waitUntil((async () => {
+    await self.registration.showNotification(title, options);
+    if (self.navigator && "setAppBadge" in self.navigator) {
+      await self.navigator.setAppBadge(1).catch(() => undefined);
+    }
+  })());
 });
 
 self.addEventListener("notificationclick", (event) => {
