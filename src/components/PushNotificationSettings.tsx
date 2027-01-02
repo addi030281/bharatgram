@@ -74,7 +74,7 @@ export default function PushNotificationSettings() {
       if (!subscription) {
         const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
         if (!supabaseUrl) throw new Error("BharatGram notification service is not configured.");
-        const configResponse = await fetch(`${supabaseUrl}/functions/v1/bharatgram-push`);
+        const configResponse = await fetch(`${supabaseUrl}/functions/v1/bharatgram-push`, {\n          headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "" },\n        });
         if (!configResponse.ok) throw new Error("Push notifications are not configured on the server yet.");
         const config = await configResponse.json() as { publicKey?: string };
         if (!config.publicKey) throw new Error("The push notification key is not configured yet.");
