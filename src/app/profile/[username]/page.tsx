@@ -5,7 +5,8 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
-import ProfilePostViewer, { type ViewerPost } from "../ProfilePostViewer";
+import PublicProfilePostViewer from "../PublicProfilePostViewer";
+import type { ViewerPost } from "../ProfilePostViewer";
 
 type PublicProfile = {
   id: string;
@@ -24,7 +25,7 @@ type ProfileStats = {
 };
 
 type PublicPostMedia = { id: string; media_type: string; storage_path: string; signedUrl: string };
-type PublicProfilePost = { id: string; user_id: string; post_type: string; content: string | null; created_at: string; media: PublicPostMedia[] };
+type PublicProfilePost = { id: string; user_id: string; post_type: string; content: string | null; created_at: string; media: PublicPostMedia[]; viewCount: number };
 type ProfileTab = "Posts" | "Reels";
 
 type ProfileRelationship = {
@@ -254,6 +255,12 @@ function PublicProfileContent() {
         const rows = postRows || [];
         if (!rows.length) { if (active) setPosts([]); return; }
         const ids = rows.map((post) => post.id);
+        const { data: viewRows, error: viewError } = await supabase.rpc("get_post_view_counts", { p_post_ids: ids });
+        if (viewError) console.error("Public profile post view counts error:", viewError);
+        const viewCountByPost = new Map<string, number>();
+        for (const row of (viewRows || []) as { post_id: string; view_count: number | string }[]) {
+          viewCountByPost.set(row.post_id, Number(row.view_count || 0));
+        }
         const { data: mediaRows, error: mediaError } = await supabase.from("post_media").select("id, post_id, media_type, storage_path, position").in("post_id", ids).order("position", { ascending: true });
         if (mediaError) throw mediaError;
         const mediaByPost = new Map<string, PublicPostMedia[]>();
@@ -264,7 +271,7 @@ function PublicProfileContent() {
           items.push({ id: media.id, media_type: media.media_type, storage_path: media.storage_path, signedUrl: signedData.signedUrl });
           mediaByPost.set(media.post_id, items);
         }
-        if (active) setPosts(rows.map((post) => ({ ...post, media: mediaByPost.get(post.id) || [] })));
+        if (active) setPosts(rows.map((post) => ({ ...post, media: mediaByPost.get(post.id) || [], viewCount: viewCountByPost.get(post.id) || 0 })));
       } catch (loadError) {
         console.error("Public profile posts loading error:", loadError);
         if (active) { setPosts([]); setPostsError("We couldn't load this content. Please refresh the page and try again."); }
@@ -528,6 +535,7 @@ function PublicProfileContent() {
                     )}
                     {isVideo && <span className="absolute right-2 top-2 rounded-full bg-black/65 px-2 py-1 text-xs font-bold text-white">▶ Reel</span>}
                     {isCarousel && <span className="absolute right-2 top-2 rounded-full bg-black/65 px-2 py-1 text-xs font-bold text-white">▧ {post.media.length}</span>}
+                    <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-black/70 px-2.5 py-1 text-xs font-semibold text-white shadow-sm"><span aria-hidden="true">◉</span>{post.viewCount.toLocaleString("en-IN")}</span>
                   </button>
                 );
               })}
@@ -536,16 +544,15 @@ function PublicProfileContent() {
         </section>
       </div>
       {selectedPostIndex !== null && posts[selectedPostIndex] && (
-        <ProfilePostViewer
+        <PublicProfilePostViewer
           post={posts[selectedPostIndex] as ViewerPost}
+          profile={{ full_name: profile.full_name, username: profile.username, avatar_url: profile.avatar_url }}
+          currentUserId={userId === profile.id ? "" : userId || ""}
           onClose={() => setSelectedPostIndex(null)}
           onPrevious={() => setSelectedPostIndex((index) => index === null ? null : Math.max(0, index - 1))}
           onNext={() => setSelectedPostIndex((index) => index === null ? null : Math.min(posts.length - 1, index + 1))}
           hasPrevious={selectedPostIndex > 0}
           hasNext={selectedPostIndex < posts.length - 1}
-          currentUserId={userId === profile.id ? "" : userId || ""}
-          onPostUpdated={() => undefined}
-          onPostDeleted={() => undefined}
         />
       )}
     </main>
