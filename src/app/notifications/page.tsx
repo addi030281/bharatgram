@@ -52,6 +52,7 @@ function notificationText(item: NotificationRow) {
 }
 
 function notificationIcon(type: string) {
+  if (type === "message") return "✉";
   if (type === "follow") return "＋";
   if (type === "comment" || type === "comment_reply" || type === "story_reply") return "▤";
   if (type === "repost") return "⟳";
