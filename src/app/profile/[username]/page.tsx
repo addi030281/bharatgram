@@ -5,6 +5,8 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import PublicProfilePostViewer from "../PublicProfilePostViewer";
+import type { ViewerPost } from "../ProfilePostViewer";
 
 type PublicProfile = {
   id: string;
@@ -21,6 +23,10 @@ type ProfileStats = {
   followers_count: number;
   following_count: number;
 };
+
+type PublicPostMedia = { id: string; media_type: string; storage_path: string; signedUrl: string };
+type PublicProfilePost = { id: string; user_id: string; post_type: string; content: string | null; created_at: string; media: PublicPostMedia[]; viewCount: number };
+type ProfileTab = "Posts" | "Reels";
 
 type ProfileRelationship = {
   is_followed_by_me: boolean;
@@ -114,6 +120,12 @@ function PublicProfileContent() {
   const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState("");
   const [socialError, setSocialError] = useState("");
+  const [activeTab, setActiveTab] = useState<ProfileTab>("Posts");
+  const [posts, setPosts] = useState<PublicProfilePost[]>([]);
+  const [postsLoading, setPostsLoading] = useState(false);
+  const [postsError, setPostsError] = useState("");
+  const [postsReload, setPostsReload] = useState(0);
+  const [selectedPostIndex, setSelectedPostIndex] = useState<number | null>(null);
 
   const isOwnProfile = Boolean(
     profile && userId && profile.id === userId
@@ -226,6 +238,48 @@ function PublicProfileContent() {
       supabase.removeChannel(channel);
     };
   }, [profile, userId]);
+
+  useEffect(() => {
+    if (!profile) return;
+    let active = true;
+    async function loadProfilePosts() {
+      setPostsLoading(true);
+      setPostsError("");
+      setPosts([]);
+      setSelectedPostIndex(null);
+      try {
+        let query = supabase.from("posts").select("id, user_id, post_type, content, created_at").eq("user_id", profile!.id).order("created_at", { ascending: false });
+        if (activeTab === "Reels") query = query.in("post_type", ["video", "reel"]);
+        const { data: postRows, error: postError } = await query;
+        if (postError) throw postError;
+        const rows = postRows || [];
+        if (!rows.length) { if (active) setPosts([]); return; }
+        const ids = rows.map((post) => post.id);
+        const { data: viewRows, error: viewError } = await supabase.rpc("get_post_view_counts", { p_post_ids: ids });
+        if (viewError) console.error("Public profile post view counts error:", viewError);
+        const viewCountByPost = new Map<string, number>();
+        for (const row of (viewRows || []) as { post_id: string; view_count: number | string }[]) {
+          viewCountByPost.set(row.post_id, Number(row.view_count || 0));
+        }
+        const { data: mediaRows, error: mediaError } = await supabase.from("post_media").select("id, post_id, media_type, storage_path, position").in("post_id", ids).order("position", { ascending: true });
+        if (mediaError) throw mediaError;
+        const mediaByPost = new Map<string, PublicPostMedia[]>();
+        for (const media of mediaRows || []) {
+          const { data: signedData, error: signedError } = await supabase.storage.from("posts").createSignedUrl(media.storage_path, 60 * 60);
+          if (signedError) { console.error("Public profile media URL error:", signedError); continue; }
+          const items = mediaByPost.get(media.post_id) || [];
+          items.push({ id: media.id, media_type: media.media_type, storage_path: media.storage_path, signedUrl: signedData.signedUrl });
+          mediaByPost.set(media.post_id, items);
+        }
+        if (active) setPosts(rows.map((post) => ({ ...post, media: mediaByPost.get(post.id) || [], viewCount: viewCountByPost.get(post.id) || 0 })));
+      } catch (loadError) {
+        console.error("Public profile posts loading error:", loadError);
+        if (active) { setPosts([]); setPostsError("We couldn't load this content. Please refresh the page and try again."); }
+      } finally { if (active) setPostsLoading(false); }
+    }
+    void loadProfilePosts();
+    return () => { active = false; };
+  }, [profile, activeTab, postsReload]);
 
   async function handleFollowAction() {
     if (!profile || isOwnProfile || actionLoading) return;
@@ -450,16 +504,57 @@ function PublicProfileContent() {
           </div>
         </section>
 
-        <section
-          id="posts-grid"
-          className="mt-6 scroll-mt-6 rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-sm"
-        >
-          <h2 className="text-lg font-bold text-slate-900">Posts</h2>
-          <p className="mt-2 text-sm text-slate-500">
-            This profile&apos;s post gallery will appear here.
-          </p>
+        <section id="posts-grid" className="mt-6 scroll-mt-6 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex justify-center border-b border-slate-100">
+            {(["Posts", "Reels"] as const).map((tab) => (
+              <button key={tab} type="button" onClick={() => setActiveTab(tab)} aria-pressed={activeTab === tab} className={`min-w-28 border-t-2 px-6 py-4 text-xs font-bold tracking-wider transition sm:min-w-36 ${activeTab === tab ? "border-green-700 text-green-800" : "border-transparent text-slate-500 hover:text-slate-800"}`}>
+                {tab.toUpperCase()}
+              </button>
+            ))}
+          </div>
+          {postsLoading ? (
+            <div className="flex min-h-64 flex-col items-center justify-center text-center"><div className="h-9 w-9 animate-spin rounded-full border-4 border-green-200 border-t-green-700" /><p className="mt-4 text-sm text-slate-500">Loading {activeTab.toLowerCase()}...</p></div>
+          ) : postsError ? (
+            <div className="flex min-h-64 flex-col items-center justify-center px-5 text-center"><p className="text-sm text-red-700">{postsError}</p><button type="button" onClick={() => setPostsReload((value) => value + 1)} className="mt-4 rounded-full bg-green-700 px-5 py-2.5 text-sm font-semibold text-white">Try Again</button></div>
+          ) : posts.length === 0 ? (
+            <div className="flex min-h-64 flex-col items-center justify-center px-5 py-12 text-center"><div className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-slate-800 text-3xl">{activeTab === "Posts" ? "▧" : "▶"}</div><h2 className="mt-5 text-xl font-bold text-slate-900">No {activeTab} Yet</h2><p className="mt-2 max-w-sm text-sm leading-6 text-slate-500">{activeTab === "Posts" ? "Photos, videos and posts shared by this user will appear here." : "Video creations shared by this user will appear here."}</p></div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-3 sm:gap-3 sm:p-5">
+              {posts.map((post, index) => {
+                const firstMedia = post.media[0];
+                const isVideo = firstMedia?.media_type === "video" || post.post_type === "video" || post.post_type === "reel";
+                const isCarousel = post.media.length > 1;
+                return (
+                  <button key={post.id} type="button" onClick={() => setSelectedPostIndex(index)} aria-label={`Open ${isVideo ? "Reel" : "post"} ${index + 1}`} className={`group relative block w-full ${activeTab === "Reels" ? "aspect-[9/16]" : "aspect-[3/4]"} overflow-hidden rounded-xl bg-slate-100 text-left focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-green-600`}>
+                    {firstMedia ? firstMedia.media_type === "video" ? (
+                      <div className="relative h-full w-full"><video src={firstMedia.signedUrl} className="h-full w-full object-cover" muted playsInline preload="metadata" /><span className="absolute inset-0 flex items-center justify-center bg-black/10 text-4xl text-white drop-shadow-lg">▶</span></div>
+                    ) : (
+                      <img src={firstMedia.signedUrl} alt={post.content || "BharatGram post"} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+                    ) : (
+                      <div className="flex h-full w-full flex-col justify-between overflow-hidden bg-gradient-to-br from-orange-50 via-white to-green-50 p-4 sm:p-6"><span className="text-xs font-bold uppercase tracking-wider text-green-700">BharatGram</span><p className="line-clamp-6 break-words text-sm font-semibold text-slate-800">{post.content || "Text post"}</p><span className="text-[10px] text-slate-400">{new Date(post.created_at).toLocaleDateString("en-IN")}</span></div>
+                    )}
+                    {isVideo && <span className="absolute right-2 top-2 rounded-full bg-black/65 px-2 py-1 text-xs font-bold text-white">▶ Reel</span>}
+                    {isCarousel && <span className="absolute right-2 top-2 rounded-full bg-black/65 px-2 py-1 text-xs font-bold text-white">▧ {post.media.length}</span>}
+                    <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-black/70 px-2.5 py-1 text-xs font-semibold text-white shadow-sm"><span aria-hidden="true">◉</span>{post.viewCount.toLocaleString("en-IN")}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </section>
       </div>
+      {selectedPostIndex !== null && posts[selectedPostIndex] && (
+        <PublicProfilePostViewer
+          post={posts[selectedPostIndex] as ViewerPost}
+          profile={{ full_name: profile.full_name || "BharatGram user", username: profile.username || "member", avatar_url: profile.avatar_url || "" }}
+          currentUserId={userId === profile.id ? "" : userId || ""}
+          onClose={() => setSelectedPostIndex(null)}
+          onPrevious={() => setSelectedPostIndex((index) => index === null ? null : Math.max(0, index - 1))}
+          onNext={() => setSelectedPostIndex((index) => index === null ? null : Math.min(posts.length - 1, index + 1))}
+          hasPrevious={selectedPostIndex > 0}
+          hasNext={selectedPostIndex < posts.length - 1}
+        />
+      )}
     </main>
   );
 }
